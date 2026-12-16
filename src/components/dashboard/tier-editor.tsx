@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { MIN_TIER_QUANTITY } from '@/lib/event-schema';
 import type { TicketTier } from '@/types';
 
 type DraftTier = Pick<TicketTier, 'name' | 'priceMinor' | 'quantityTotal'>;
@@ -45,6 +46,13 @@ export function parsePrice(text: string): number | null {
   if (whole === '' && fraction === '') return null;
   const minor = Number(whole || '0') * 100 + Number(fraction.padEnd(2, '0'));
   return Number.isSafeInteger(minor) ? minor : null;
+}
+
+function quantityError(quantity: number): string | null {
+  if (!Number.isInteger(quantity)) return 'Quantity must be a whole number.';
+  if (quantity < MIN_TIER_QUANTITY)
+    return `Quantity must be at least ${MIN_TIER_QUANTITY}.`;
+  return null;
 }
 
 let counter = 0;
@@ -89,9 +97,6 @@ export function TierEditor({
     updateTier(key, { priceInput: text, priceMinor: parsePrice(text) ?? Number.NaN });
   };
 
-  const invalid = rows.some((t) => t.quantityTotal < 0);
-  const errorId = `${baseId}-error`;
-
   return (
     <div className="space-y-3">
       {rows.map((tier, index) => {
@@ -99,8 +104,10 @@ export function TierEditor({
         const priceId = `${baseId}-${tier.key}-price`;
         const qtyId = `${baseId}-${tier.key}-qty`;
         const priceErrorId = `${priceId}-error`;
+        const qtyErrorId = `${qtyId}-error`;
         const humanIndex = index + 1;
         const priceInvalid = parsePrice(tier.priceInput) === null;
+        const qtyMessage = quantityError(tier.quantityTotal);
 
         return (
           <div key={tier.key} className="rounded-md border border-input p-3 space-y-3">
@@ -112,8 +119,6 @@ export function TierEditor({
                 value={tier.name}
                 placeholder="e.g. General Admission"
                 onChange={(e) => updateTier(tier.key, { name: e.target.value })}
-                aria-invalid={invalid || undefined}
-                aria-describedby={invalid ? errorId : undefined}
               />
             </div>
 
@@ -143,14 +148,19 @@ export function TierEditor({
                   id={qtyId}
                   type="number"
                   inputMode="numeric"
-                  min={0}
+                  min={MIN_TIER_QUANTITY}
                   value={tier.quantityTotal}
                   onChange={(e) =>
-                    updateTier(tier.key, { quantityTotal: Math.max(0, Number(e.target.value)) })
+                    updateTier(tier.key, { quantityTotal: Number(e.target.value) })
                   }
-                  aria-invalid={tier.quantityTotal < 0 || undefined}
-                  aria-describedby={invalid ? errorId : undefined}
+                  aria-invalid={qtyMessage ? true : undefined}
+                  aria-describedby={qtyMessage ? qtyErrorId : undefined}
                 />
+                {qtyMessage && (
+                  <p id={qtyErrorId} role="alert" className="text-sm text-destructive">
+                    {qtyMessage}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -170,11 +180,6 @@ export function TierEditor({
       {rows.length === 0 && (
         <p role="alert" className="text-sm text-destructive">
           At least one tier is required.
-        </p>
-      )}
-      {invalid && (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
-          Quantity must not be negative.
         </p>
       )}
     </div>

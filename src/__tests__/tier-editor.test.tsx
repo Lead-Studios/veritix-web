@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TierEditor, formatPrice, parsePrice } from '@/components/dashboard/tier-editor';
-import { ticketTierInputSchema } from '@/lib/event-schema';
+import { MIN_TIER_QUANTITY, ticketTierInputSchema } from '@/lib/event-schema';
 
 const tiers = [{ name: 'General', priceMinor: 5000, quantityTotal: 100 }];
 
@@ -95,4 +95,70 @@ describe('TierEditor price', () => {
       ).toBe(false);
     },
   );
+});
+
+describe('TierEditor quantity (#1464)', () => {
+  it('uses the schema minimum as the input min', () => {
+    render(<TierEditor tiers={tiers} onChange={vi.fn()} />);
+
+    expect(MIN_TIER_QUANTITY).toBe(1);
+    expect(screen.getByLabelText('Quantity')).toHaveAttribute('min', '1');
+  });
+
+  it('shows the error straight away for a new tier, which starts at 0', () => {
+    render(<TierEditor tiers={tiers} onChange={vi.fn()} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add tier' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Quantity must be at least 1.');
+    expect(screen.getAllByLabelText('Quantity')[1]).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('flags an explicit 0 and a negative number', () => {
+    render(<TierEditor tiers={tiers} onChange={vi.fn()} />);
+    const qty = screen.getByLabelText('Quantity');
+
+    fireEvent.change(qty, { target: { value: '0' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Quantity must be at least 1.');
+
+    fireEvent.change(qty, { target: { value: '-3' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Quantity must be at least 1.');
+  });
+
+  it('flags a fractional quantity, which the schema also rejects', () => {
+    render(<TierEditor tiers={tiers} onChange={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2.5' } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Quantity must be a whole number.',
+    );
+  });
+
+  it('clears the error once the quantity is 1 or more', () => {
+    render(<TierEditor tiers={tiers} onChange={vi.fn()} />);
+    const qty = screen.getByLabelText('Quantity');
+
+    fireEvent.change(qty, { target: { value: '0' } });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.change(qty, { target: { value: '1' } });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(qty).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('agrees with the schema on what counts as a valid quantity', () => {
+    const base = { name: 'General', priceMinor: 0, currency: 'USD' };
+
+    expect(ticketTierInputSchema.safeParse({ ...base, quantityTotal: 0 }).success).toBe(
+      false,
+    );
+    expect(ticketTierInputSchema.safeParse({ ...base, quantityTotal: 1 }).success).toBe(
+      true,
+    );
+  });
 });
