@@ -10,6 +10,18 @@ export interface SplitRow {
 }
 
 /**
+ * A Stellar account address: a leading `G` plus 55 base32 characters. Kept in
+ * sync with the shape `wallet-form.tsx` and PATCH /api/user/wallet accept.
+ */
+const STELLAR_ADDRESS = /^G[A-Z2-7]{55}$/;
+
+const ADDRESS_ERROR = 'Enter a valid Stellar address (starts with G, 56 characters).';
+
+/** An empty address is left alone here; the form drops fully empty rows. */
+const addressInvalid = (row: SplitRow) =>
+  row.walletAddress.trim() !== '' && !STELLAR_ADDRESS.test(row.walletAddress.trim());
+
+/**
  * An id for the row, not its position.
  *
  * Rows used to be keyed by array index. That makes React reconcile a
@@ -68,8 +80,21 @@ export function SplitEditor({
               id={`${baseId}-wallet-${index}`}
               value={row.walletAddress}
               onChange={(e) => handleChange(index, 'walletAddress', e.target.value)}
-              placeholder="0x..."
+              placeholder="G..."
+              aria-invalid={addressInvalid(row) || undefined}
+              aria-describedby={
+                addressInvalid(row) ? `${baseId}-wallet-${index}-error` : undefined
+              }
             />
+            {addressInvalid(row) && (
+              <p
+                id={`${baseId}-wallet-${index}-error`}
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {ADDRESS_ERROR}
+              </p>
+            )}
           </div>
           <div className="w-32 space-y-1.5">
             <Label htmlFor={`${baseId}-percentage-${index}`}>Share {index + 1} (%)</Label>
