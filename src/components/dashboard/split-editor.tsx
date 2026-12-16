@@ -16,10 +16,15 @@ export interface SplitRow {
 const STELLAR_ADDRESS = /^G[A-Z2-7]{55}$/;
 
 const ADDRESS_ERROR = 'Enter a valid Stellar address (starts with G, 56 characters).';
+const SHARE_ERROR = 'Share must be between 0 and 100.';
 
 /** An empty address is left alone here; the form drops fully empty rows. */
 const addressInvalid = (row: SplitRow) =>
   row.walletAddress.trim() !== '' && !STELLAR_ADDRESS.test(row.walletAddress.trim());
+
+/** `min`/`max` on a number input do not stop typed values, so check here. */
+const shareInvalid = (row: SplitRow) =>
+  !Number.isFinite(row.percentage) || row.percentage < 0 || row.percentage > 100;
 
 /**
  * An id for the row, not its position.
@@ -47,7 +52,10 @@ export function SplitEditor({
 }) {
   const baseId = React.useId();
   const total = rows.reduce((sum, r) => sum + (Number.isFinite(r.percentage) ? r.percentage : 0), 0);
-  const balanced = Math.abs(total - 100) < 0.0001;
+  const sharesValid = rows.every((r) => !shareInvalid(r));
+  // A total of 100 is only balanced when every share is itself 0-100: 150 and
+  // -50 sum to 100 but are not a valid split.
+  const balanced = sharesValid && Math.abs(total - 100) < 0.0001;
 
   const handleChange = (index: number, field: 'walletAddress' | 'percentage', value: string) => {
     const next = rows.map((row, i) =>
@@ -107,7 +115,20 @@ export function SplitEditor({
               value={row.percentage}
               onChange={(e) => handleChange(index, 'percentage', e.target.value)}
               className="w-32"
+              aria-invalid={shareInvalid(row) || undefined}
+              aria-describedby={
+                shareInvalid(row) ? `${baseId}-percentage-${index}-error` : undefined
+              }
             />
+            {shareInvalid(row) && (
+              <p
+                id={`${baseId}-percentage-${index}-error`}
+                role="alert"
+                className="text-sm text-destructive"
+              >
+                {SHARE_ERROR}
+              </p>
+            )}
           </div>
           {rows.length > 1 && (
             <button
@@ -131,7 +152,12 @@ export function SplitEditor({
         role="status"
         className={balanced ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}
       >
-        Total: {total.toFixed(2)}% {balanced ? '(balanced)' : '(must equal 100%)'}
+        Total: {total.toFixed(2)}%{' '}
+        {balanced
+          ? '(balanced)'
+          : sharesValid
+            ? '(must equal 100%)'
+            : '(each share must be between 0 and 100)'}
       </p>
     </div>
   );

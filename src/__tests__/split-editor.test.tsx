@@ -200,4 +200,62 @@ describe('SplitEditor', () => {
       expect(screen.queryByText(/valid Stellar address/)).not.toBeInTheDocument();
     });
   });
+
+  describe('share validation (#1462)', () => {
+    it('flags a typed negative share and does not read as balanced', () => {
+      render(<Harness initial={rows} />);
+
+      // `min={0}` only affects the spinner and native validity, never typing.
+      const shares = screen.getAllByLabelText(/Share \d+ \(%\)/);
+      fireEvent.change(shares[1], { target: { value: '-5' } });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Share must be between 0 and 100.',
+      );
+      expect(shares[1]).toHaveAttribute('aria-invalid', 'true');
+      expect(screen.queryByText(/\(balanced\)/)).not.toBeInTheDocument();
+    });
+
+    it('does not call 150 + -50 balanced even though the total is 100', () => {
+      render(
+        <SplitEditor
+          rows={[
+            { walletAddress: A, percentage: 150 },
+            { walletAddress: B, percentage: -50 },
+          ]}
+          onChange={vi.fn()}
+        />,
+      );
+
+      expect(screen.getByText(/Total: 100\.00%/)).toBeInTheDocument();
+      expect(screen.queryByText(/\(balanced\)/)).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/each share must be between 0 and 100/),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole('alert')).toHaveLength(2);
+    });
+
+    it('flags a share above 100', () => {
+      render(
+        <SplitEditor rows={[{ walletAddress: A, percentage: 101 }]} onChange={vi.fn()} />,
+      );
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Share must be between 0 and 100.',
+      );
+    });
+
+    it.each([0, 100])('accepts the boundary value %s', (value) => {
+      render(
+        <SplitEditor
+          rows={[{ walletAddress: A, percentage: value }]}
+          onChange={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.queryByText('Share must be between 0 and 100.'),
+      ).not.toBeInTheDocument();
+    });
+  });
 });
