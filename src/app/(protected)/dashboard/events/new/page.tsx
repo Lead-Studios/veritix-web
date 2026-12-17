@@ -112,8 +112,8 @@ export default function NewEventPage() {
     .filter((s) => s.walletAddress.trim() || s.percentage !== 0)
     .map((s) => ({ recipient: s.walletAddress.trim(), percent: s.percentage }));
 
-  const startsAtError = errorFor('startsAt');
-  const endsAtError = errorFor('endsAt');
+  const startsAtError = serverErrors.startsAt ?? (touched ? errors.startsAt : undefined);
+  const endsAtError = serverErrors.endsAt ?? (touched ? errors.endsAt : undefined);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
