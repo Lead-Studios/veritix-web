@@ -28,6 +28,7 @@ export const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 export const AVATAR_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
 
+const DISPLAY_NAME_MIN = 2;
 const DISPLAY_NAME_MAX = 60;
 
 /** Human-readable size, so "too large" is actionable. */
@@ -89,9 +90,15 @@ export function ProfileForm({ user, className, onSaved }: ProfileFormProps) {
     setAvatar(file);
   };
 
-  const nameError = displayName.trim().length === 0 ? 'Enter a display name' : null;
-  const nameTooLong = displayName.trim().length > DISPLAY_NAME_MAX;
-  const dirty = displayName.trim() !== savedName || avatar !== null;
+  const trimmedName = displayName.trim();
+  const nameError =
+    trimmedName.length === 0
+      ? 'Enter a display name'
+      : trimmedName.length < DISPLAY_NAME_MIN
+        ? `Display name must be at least ${DISPLAY_NAME_MIN} characters`
+        : null;
+  const nameTooLong = trimmedName.length > DISPLAY_NAME_MAX;
+  const dirty = trimmedName !== savedName || avatar !== null;
   const blocked = nameError !== null || nameTooLong || avatarError !== null;
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {

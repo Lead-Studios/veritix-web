@@ -19,8 +19,11 @@ const httpUrl = z
     }
   }, 'Avatar URL must use http or https');
 
+const DISPLAY_NAME_MIN = 2;
+const DISPLAY_NAME_MAX = 60;
+
 const profileBody = z.object({
-  displayName: z.string().trim().min(2).max(80),
+  displayName: z.string().trim().min(DISPLAY_NAME_MIN).max(DISPLAY_NAME_MAX),
   avatarUrl: httpUrl.max(500).nullable().optional(),
   city: z.string().trim().min(2).max(80).nullable().optional(),
 });
