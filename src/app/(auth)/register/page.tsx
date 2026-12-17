@@ -40,7 +40,6 @@ const registerSchema = z
     password: passwordSchema,
     confirmPassword: z
       .string({ required_error: 'Confirm your password' })
-      .trim()
       .min(1, 'Confirm your password'),
     acceptTerms: z.literal(true, {
       error: 'You must accept the terms and conditions',
