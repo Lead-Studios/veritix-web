@@ -50,7 +50,7 @@ export default function OrderConfirmationPage({
     error,
     isLoading,
     mutate,
-  } = useSWR<Order>(`/orders/${id}`, {
+  } = useSWR<Order>(`/orders?id=${encodeURIComponent(id)}`, {
     refreshInterval: (latest) => (latest?.status === 'pending' ? POLL_INTERVAL_MS : 0),
   });
   const { data: event } = useSWR<VeritixEvent>(

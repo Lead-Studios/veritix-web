@@ -71,7 +71,7 @@ export function PasswordForm({ className, onChanged }: PasswordFormProps) {
   const onSubmit = form.handleSubmit(async (values) => {
     setSubmitting(true);
     try {
-      const result = await api.post<PasswordChangeResult>('/settings/password', {
+      const result = await api.post<PasswordChangeResult>('/user/password', {
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });
