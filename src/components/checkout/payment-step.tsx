@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/card';
 import { apiRequest } from '@/lib/api-client';
 import { env } from '@/lib/env';
+import { freighterWallet } from '@/lib/freighter';
 import { formatXLM } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { OrderStatus } from '@/types';
@@ -94,14 +95,7 @@ const MAX_POLL_ERRORS = 3;
 
 /** Freighter injects itself on the page under one of these names. */
 function freighter(): FreighterProvider | null {
-  if (typeof window === 'undefined') return null;
-
-  const injected = window as unknown as {
-    freighterApi?: FreighterProvider;
-    freighter?: FreighterProvider;
-  };
-
-  return injected.freighterApi ?? injected.freighter ?? null;
+  return freighterWallet();
 }
 
 /** The wallet must be on the network this app targets, or the envelope is void. */
@@ -177,7 +171,21 @@ function classify(error: unknown, phase: 'connect' | 'sign'): PaymentStatus {
   ) {
     return 'insufficient';
   }
-  if (text.includes('network') || text.includes('passphrase')) return 'network-mismatch';
+  if (
+    text.includes('passphrase') ||
+    text.includes('wrong network') ||
+    text.includes('network mismatch')
+  ) {
+    return 'network-mismatch';
+  }
+  if (
+    text.includes('failed to fetch') ||
+    text.includes('network error') ||
+    text.includes('networkerror') ||
+    text.includes('timeout')
+  ) {
+    return 'network-error';
+  }
 
   return phase === 'connect' ? 'no-wallet' : 'failed';
 }

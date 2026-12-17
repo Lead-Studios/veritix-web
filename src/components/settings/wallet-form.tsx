@@ -7,6 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { truncateAddress } from '@/lib/format';
+import { freighterWallet } from '@/lib/freighter';
 
 /**
  * The parts of the Freighter extension API this form uses.
@@ -20,14 +21,7 @@ interface FreighterProvider {
 }
 
 function freighter(): FreighterProvider | null {
-  if (typeof window === 'undefined') return null;
-
-  const injected = window as unknown as {
-    freighterApi?: FreighterProvider;
-    freighter?: FreighterProvider;
-  };
-
-  return injected.freighterApi ?? injected.freighter ?? null;
+  return freighterWallet();
 }
 
 /** A Stellar account address: leading `G` plus 55 base32 characters. Must

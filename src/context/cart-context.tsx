@@ -65,6 +65,7 @@ function readStoredCart(): CartState {
       !parsed ||
       typeof parsed !== 'object' ||
       !parsed.event ||
+      typeof parsed.event.id !== 'string' ||
       !Array.isArray(parsed.lines)
     ) {
       return EMPTY_CART;
@@ -168,6 +169,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clear = React.useCallback(() => update(() => EMPTY_CART), [update]);
+
+  // sessionStorage is client-controlled, so tier prices restored from it are
+  // replaced with the server's copy of the event (or the cart dropped if gone).
+  const storedEventId = cart.event?.id;
+  React.useEffect(() => {
+    if (!storedEventId) return;
+    let cancelled = false;
+    fetch(`/api/events/${encodeURIComponent(storedEventId)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((fresh: VeritixEvent) => {
+        if (cancelled) return;
+        setCart((current) =>
+          current.event?.id === fresh.id ? { ...current, event: fresh } : current,
+        );
+      })
+      .catch((status) => {
+        if (!cancelled && status === 404) update(() => EMPTY_CART);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storedEventId, update]);
 
   const value = React.useMemo<CartContextValue>(() => {
     const tiers = cart.event?.tiers ?? [];
