@@ -30,6 +30,7 @@ export function DeleteAccount({
   onDelete,
 }: DeleteAccountProps) {
   const [confirmText, setConfirmText] = React.useState('');
+  const [touched, setTouched] = React.useState(false);
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const inputId = React.useId();
@@ -38,6 +39,7 @@ export function DeleteAccount({
 
   const blocked = hasOutstandingTickets || hasOutstandingPayouts;
   const canConfirm = !blocked && confirmText.trim() === email;
+  const invalid = touched && confirmText.trim() !== email;
 
   const submit = async () => {
     if (!canConfirm) return;
@@ -85,10 +87,13 @@ export function DeleteAccount({
             <Input
               id={inputId}
               value={confirmText}
-              onChange={(e) => setConfirmText(e.target.value)}
+              onChange={(e) => {
+                setTouched(true);
+                setConfirmText(e.target.value);
+              }}
               required
               disabled={pending}
-              aria-invalid={!canConfirm}
+              aria-invalid={invalid || undefined}
               aria-describedby={error ? errorId : hintId}
             />
             <p id={hintId} className="text-sm text-muted-foreground">

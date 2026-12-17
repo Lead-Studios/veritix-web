@@ -58,9 +58,12 @@ export default function AttendeesPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const { toast } = useToast();
 
-  const { data, error, isLoading, mutate } = useSWR<Attendee[]>(
-    id ? `/events/${encodeURIComponent(id)}/attendees` : null,
-  );
+  const {
+    data,
+    error,
+    isLoading,
+    mutate,
+  } = useSWR<Attendee[]>(id ? `/events/${encodeURIComponent(id)}/attendees` : null);
 
   React.useEffect(() => {
     if (data) setAttendees(data);
@@ -120,16 +123,7 @@ export default function AttendeesPage() {
   return (
     <div className="space-y-4">
       <Breadcrumbs />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Attendees</h1>
-        <Button
-          variant="outline"
-          onClick={() => exportAttendeesToCSV(attendees, `event-${id}`, exportDate)}
-          disabled={attendees.length === 0}
-        >
-          Export CSV
-        </Button>
-      </div>
+      <h1 className="text-2xl font-semibold">Attendees</h1>
 
       <div className="space-y-1.5">
         <Label htmlFor="attendee-search">Search attendees</Label>
@@ -155,16 +149,11 @@ export default function AttendeesPage() {
           onRetry={() => mutate()}
         />
       ) : isLoading && !data ? (
-        <LoadingState label="Loading attendees…" />
+        <LoadingState label="Loading attendeesâ€¦" />
       ) : attendees.length === 0 ? (
         <EmptyState
           title="No attendees yet"
           description="People who buy tickets for this event will appear here."
-        />
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          title="No matching attendees"
-          description={`No attendee name or email matches "${query.trim()}".`}
         />
       ) : (
         <Table>
@@ -239,7 +228,7 @@ export default function AttendeesPage() {
               Cancel
             </Button>
             <Button onClick={confirmCheckIn} disabled={submitting}>
-              {submitting ? 'Checking in…' : 'Confirm check-in'}
+              {submitting ? 'Checking inâ€¦' : 'Confirm check-in'}
             </Button>
           </DialogFooter>
         </DialogContent>

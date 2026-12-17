@@ -427,6 +427,7 @@ export function updateEvent(event: VeritixEvent, input: EventInput): VeritixEven
 /** Which statuses each lifecycle action may start from. */
 export const STATUS_TRANSITIONS = {
   publish: ['draft'],
+  unpublish: ['published'],
   cancel: ['draft', 'published'],
 } as const satisfies Record<string, readonly EventStatus[]>;
 
@@ -434,6 +435,7 @@ export type EventAction = keyof typeof STATUS_TRANSITIONS;
 
 const ACTION_RESULT: Record<EventAction, EventStatus> = {
   publish: 'published',
+  unpublish: 'draft',
   cancel: 'cancelled',
 };
 
@@ -443,3 +445,5 @@ export function transitionEvent(event: VeritixEvent, action: EventAction): Verit
   event.status = ACTION_RESULT[action];
   return event;
 }
+
+

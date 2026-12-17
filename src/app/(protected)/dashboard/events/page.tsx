@@ -26,51 +26,45 @@ import { duplicateEvent } from '@/lib/duplicate-event';
 import { routes } from '@/lib/routes';
 import type { Paginated, VeritixEvent } from '@/types';
 
-/**
- * The organizer's own events.
- *
- * The list is read from the session-scoped `/events?mine=1` route rather than
- * held in component state, so it reflects what the organizer has actually
- * created. `mine=1` is what makes the route scope by the session user; the
- * client never sends an organizer id it could be tricked into spoofing.
- */
 const EVENTS_KEY = '/events?mine=1';
 
 export default function OrganizerEventsPage() {
   const router = useRouter();
   const { data, error, isLoading, mutate } = useSWR<Paginated<VeritixEvent>>(EVENTS_KEY);
-  // Which row's Duplicate button is mid-request, so it can be disabled and the
-  // same event cannot be copied twice by a double click.
   const [duplicatingId, setDuplicatingId] = React.useState<string | null>(null);
+  const [workingId, setWorkingId] = React.useState<string | null>(null);
 
   const events = data?.items ?? [];
 
   const handleDuplicate = async (event: VeritixEvent) => {
     if (duplicatingId) return;
     setDuplicatingId(event.id);
-
     try {
       const draft = duplicateEvent(event);
-      // A persisted draft still needs a start and end date, and the helper
-      // clears them so the organizer picks new ones before publishing. The
-      // copy therefore starts from the source's schedule and the organizer
-      // adjusts it on the edit page it lands on.
-      const created = await api.post<VeritixEvent>('/events', {
-        ...draft,
-        startsAt: draft.startsAt || event.startsAt,
-        endsAt: draft.endsAt || event.endsAt,
-      });
-
+      const created = await api.post<VeritixEvent>('/events', draft);
       toast.success(`Duplicated “${event.title}”`);
       router.push(routes.dashboardEventEdit(created.id));
     } catch (duplicateError) {
       toast.error(
-        duplicateError instanceof Error
-          ? duplicateError.message
-          : 'Could not duplicate the event',
+        duplicateError instanceof Error ? duplicateError.message : 'Could not duplicate the event',
       );
     } finally {
       setDuplicatingId(null);
+    }
+  };
+
+  const runAction = async (event: VeritixEvent, action: 'publish' | 'unpublish' | 'cancel') => {
+    if (workingId) return;
+    setWorkingId(event.id);
+    try {
+      await api.post(`/events/${encodeURIComponent(event.id)}/${action}`);
+      await mutate();
+      const label = action === 'publish' ? 'Published' : action === 'unpublish' ? 'Unpublished' : 'Cancelled';
+      toast.success(`${label} "${event.title}"`);
+    } catch (actionError) {
+      toast.error(actionError instanceof Error ? actionError.message : `Could not ${action} event`);
+    } finally {
+      setWorkingId(null);
     }
   };
 
@@ -93,9 +87,7 @@ export default function OrganizerEventsPage() {
     return (
       <div className="space-y-6">
         {heading}
-        <p role="status" className="sr-only">
-          Loading your events
-        </p>
+        <p role="status" className="sr-only">Loading your events</p>
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, index) => (
             <Skeleton key={index} className="h-12" />
@@ -125,11 +117,7 @@ export default function OrganizerEventsPage() {
   return (
     <div className="space-y-6">
       {heading}
-
       <Table>
-        {/* Announced by the caption rather than only by the page heading, so a
-            user reading cell by cell knows what the data is without scrolling
-            back to the top. */}
         <TableCaption className="sr-only">Your events</TableCaption>
         <TableHeader>
           <TableRow>
@@ -141,11 +129,9 @@ export default function OrganizerEventsPage() {
         <TableBody>
           {events.map((event) => (
             <TableRow key={event.id}>
-              {/* data-label feeds the stacked-cell layout below the md
-                  breakpoint, where the column headers are no longer visible. */}
               <TableCell data-label="Event">
                 <Link
-                  href={routes.event(event.slug)}
+                  href={routes.dashboardEventEdit(event.id)}
                   className="font-medium underline-offset-4 hover:underline"
                 >
                   {event.title}
@@ -154,41 +140,42 @@ export default function OrganizerEventsPage() {
               <TableCell data-label="Status">
                 <Badge>{event.status}</Badge>
               </TableCell>
-              {/* These were rendered as the string "Edit · Duplicate · View":
-                  three advertised actions that no pointer, keyboard, or screen
-                  reader could operate. Each is now a real control with its own
-                  accessible name. */}
               <TableCell data-label="Actions">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button asChild size="sm" variant="outline">
                     <Link href={routes.dashboardEventEdit(event.id)}>Edit</Link>
                   </Button>
-                  {/* Duplicate used to be a link to the blank new-event form,
-                      which copied nothing. It now builds a copy through the
-                      shared helper, creates the draft, and opens its edit
-                      page. */}
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={routes.dashboardEventAttendees(event.id)}>Attendees</Link>
+                  </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => void handleDuplicate(event)}
-                    disabled={duplicatingId !== null}
+                    disabled={duplicatingId !== null || workingId !== null}
                     aria-label={`Duplicate ${event.title}`}
                   >
-                    {duplicatingId === event.id ? 'Duplicating…' : 'Duplicate'}
+                    {duplicatingId === event.id ? 'Duplicating�' : 'Duplicate'}
                   </Button>
                   <Button asChild size="sm" variant="ghost">
                     <Link href={routes.event(event.slug)}>View</Link>
                   </Button>
                   <PublishToggle
-                    published={event.status === 'published'}
-                    onChange={() => {}}
+                    status={event.status}
+                    tierCount={event.tiers.length}
+                    onPublish={() => void runAction(event, 'publish')}
+                    onUnpublish={() => void runAction(event, 'unpublish')}
                   />
-                  <CancelEventDialog
-                    eventTitle={event.title}
-                    buyerCount={event.tiers.reduce((sum, t) => sum + t.quantitySold, 0)}
-                    totalRefundedMinor={0}
-                    onCancel={async () => {}}
-                  />
+                  {(event.status === 'draft' || event.status === 'published') && (
+                    <CancelEventDialog
+                      eventTitle={event.title}
+                      ticketCount={event.tiers.reduce((sum, t) => sum + t.quantitySold, 0)}
+                      refundValueMinor={0}
+                      currency={event.tiers[0]?.currency ?? 'USD'}
+                      disabled={workingId === event.id}
+                      onConfirm={() => runAction(event, 'cancel')}
+                    />
+                  )}
                 </div>
               </TableCell>
             </TableRow>
