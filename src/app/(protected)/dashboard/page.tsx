@@ -13,30 +13,19 @@ import { CheckInRate } from '@/components/analytics/check-in-rate';
 import { SALES_CHART_HEIGHT, SalesChart } from '@/components/analytics/sales-chart';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/dashboard/stat-card';
+import { ErrorState } from '@/components/feedback/error-state';
 import { formatCurrency, formatNumber } from '@/lib/format';
 import type { AnalyticsSnapshot } from '@/lib/analytics';
 
-/**
- * Organizer overview.
- *
- * Everything here comes from `/api/analytics`, which scopes the response to the
- * session user's own events. The chart is the one lazy-loaded widget on the
- * page, so the dashboard's first paint does not carry `recharts` — see
- * `components/analytics/sales-chart`.
- */
 export default function DashboardOverviewPage() {
-  const { data, error, isLoading } = useSWR<AnalyticsSnapshot>('/analytics');
+  const { data, error, isLoading, mutate } = useSWR<AnalyticsSnapshot>('/analytics');
 
-  // The page had no heading, so a screen reader landing on the dashboard found
-  // four unlabelled values and nothing to orient by.
   const heading = <h1 className="mb-4 text-2xl font-semibold">Dashboard</h1>;
 
   if (isLoading) {
     return (
       <div>
         {heading}
-        {/* role="status" so the loading state is announced rather than being
-            a silent block of grey rectangles. */}
         <p role="status" className="sr-only">
           Loading your dashboard
         </p>
@@ -51,14 +40,14 @@ export default function DashboardOverviewPage() {
 
   if (error) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Dashboard</CardTitle>
-          <CardDescription>
-            We could not load your numbers. Check your connection and try again.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <div className="space-y-4">
+        {heading}
+        <ErrorState
+          title="We could not load your dashboard"
+          description="Your dashboard numbers are unavailable right now. Try again."
+          onRetry={() => void mutate()}
+        />
+      </div>
     );
   }
 
@@ -91,7 +80,7 @@ export default function DashboardOverviewPage() {
           label="Check-in rate"
           value={
             totals.checkInRate === null
-              ? '—'
+              ? '�'
               : `${(totals.checkInRate * 100).toFixed(1)}%`
           }
         />

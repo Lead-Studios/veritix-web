@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import useSWR from 'swr';
 import { useParams } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,11 @@ import {
 } from '@/components/ui/table';
 import { useToast } from '@/components/ui/toast';
 import Breadcrumbs from '@/components/layout/breadcrumbs';
+import { EmptyState } from '@/components/feedback/empty-state';
+import { ErrorState } from '@/components/feedback/error-state';
+import { LoadingState } from '@/components/feedback/loading-state';
 import { ApiError, api } from '@/lib/api-client';
+import { exportAttendeesToCSV } from '@/lib/csv';
 import { formatDateTime } from '@/lib/format';
 
 interface Attendee {
@@ -35,19 +40,11 @@ interface Attendee {
   tier: string;
   orderDate: string;
   checkedIn: boolean;
-  /** How the ticket was checked in. `manual` means staff did it from this page. */
   checkInMethod?: 'scan' | 'manual';
-  /** ISO timestamp of the check-in, stamped by the server. */
   checkedInAt?: string;
-  /** Display name of the staff member who performed a manual check-in. */
   checkedInBy?: string;
 }
 
-/**
- * What the backend returns for a manual check-in. The performer and time are
- * taken from the session on the server, never sent from here: an audit field
- * the browser could fill in is not an audit trail.
- */
 interface ManualCheckInResponse {
   checkedInAt: string;
   checkedInBy: string;
@@ -60,6 +57,14 @@ export default function AttendeesPage() {
   const [pending, setPending] = React.useState<Attendee | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const { toast } = useToast();
+
+  const { data, error, isLoading, mutate } = useSWR<Attendee[]>(
+    id ? `/events/${encodeURIComponent(id)}/attendees` : null,
+  );
+
+  React.useEffect(() => {
+    if (data) setAttendees(data);
+  }, [data]);
 
   const confirmCheckIn = async () => {
     if (!pending) return;
@@ -83,11 +88,10 @@ export default function AttendeesPage() {
             : a,
         ),
       );
+      void mutate();
       setPending(null);
       toast({ title: `${target.name} checked in`, variant: 'success' });
     } catch (error) {
-      // A 409 means someone else (or a scanner) got there first; say so rather
-      // than a generic failure, since the attendee is in fact inside.
       const alreadyIn = error instanceof ApiError && error.status === 409;
       toast({
         title: alreadyIn ? `${target.name} is already checked in` : 'Check-in failed',
@@ -106,93 +110,113 @@ export default function AttendeesPage() {
   const filtered = React.useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return attendees;
-    return attendees.filter((a) => a.name.toLowerCase().includes(needle));
+    return attendees.filter((a) => {
+      return a.name.toLowerCase().includes(needle) || a.email.toLowerCase().includes(needle);
+    });
   }, [attendees, query]);
+
+  const exportDate = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="space-y-4">
       <Breadcrumbs />
-      {/* The page had no heading, so the search box and the table floated with
-          nothing to orient by. */}
-      <h1 className="text-2xl font-semibold">Attendees</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">Attendees</h1>
+        <Button
+          variant="outline"
+          onClick={() => exportAttendeesToCSV(attendees, `event-${id}`, exportDate)}
+          disabled={attendees.length === 0}
+        >
+          Export CSV
+        </Button>
+      </div>
 
       <div className="space-y-1.5">
-        {/* The placeholder was the only thing naming this control, and it
-            disappears as soon as the user types. */}
         <Label htmlFor="attendee-search">Search attendees</Label>
         <Input
           id="attendee-search"
           type="search"
           value={query}
-          placeholder="Name"
+          placeholder="Name or email"
           onChange={(e) => setQuery(e.target.value)}
           aria-describedby="attendee-result-count"
         />
       </div>
 
-      {/* Typing in the search box changed the table silently. Announcing the
-          count is the only way a non-sighted user knows the filter ran. */}
-      <p
-        id="attendee-result-count"
-        role="status"
-        className="text-sm text-muted-foreground"
-      >
-        Showing {filtered.length} of {attendees.length}{' '}
-        {attendees.length === 1 ? 'attendee' : 'attendees'} for event {id}
-        {query.trim() ? ` matching ‚Äú${query.trim()}‚Äù` : ''}.
+      <p id="attendee-result-count" role="status" className="text-sm text-muted-foreground">
+        Showing {filtered.length} of {attendees.length} {attendees.length === 1 ? 'attendee' : 'attendees'} for event {id}
+        {query.trim() ? ` matching "${query.trim()}"` : ''}.
       </p>
 
-      <Table>
-        <TableCaption className="sr-only">Attendees for event {id}</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Email</TableHead>
-            <TableHead>Tier</TableHead>
-            <TableHead>Order date</TableHead>
-            <TableHead>Checked in</TableHead>
-            <TableHead>
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {filtered.map((a) => (
-            <TableRow key={a.ticketId}>
-              <TableCell data-label="Name">{a.name}</TableCell>
-              <TableCell data-label="Email">{a.email}</TableCell>
-              <TableCell data-label="Tier">{a.tier}</TableCell>
-              <TableCell data-label="Order date">{a.orderDate}</TableCell>
-              {/* "Yes"/"No" alone is ambiguous when read out of context; the
-                  cell header supplies the rest. */}
-              <TableCell data-label="Checked in">
-                {a.checkedIn ? 'Yes' : 'No'}
-                {a.checkInMethod === 'manual' && (
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    <Badge variant="outline" className="mr-1">
-                      Manual
-                    </Badge>
-                    {a.checkedInBy ? `by ${a.checkedInBy}` : ''}
-                    {a.checkedInAt ? ` at ${formatDateTime(a.checkedInAt)}` : ''}
-                  </span>
-                )}
-              </TableCell>
-              <TableCell data-label="Actions">
-                {!a.checkedIn && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setPending(a)}
-                    aria-label={`Check in ${a.name}`}
-                  >
-                    Check in
-                  </Button>
-                )}
-              </TableCell>
+      {error ? (
+        <ErrorState
+          title="Could not load attendees"
+          description="Attendee information is unavailable right now. Try again."
+          onRetry={() => mutate()}
+        />
+      ) : isLoading && !data ? (
+        <LoadingState label="Loading attendeesÖ" />
+      ) : attendees.length === 0 ? (
+        <EmptyState
+          title="No attendees yet"
+          description="People who buy tickets for this event will appear here."
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          title="No matching attendees"
+          description={`No attendee name or email matches "${query.trim()}".`}
+        />
+      ) : (
+        <Table>
+          <TableCaption className="sr-only">Attendees for event {id}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Email</TableHead>
+              <TableHead>Tier</TableHead>
+              <TableHead>Order date</TableHead>
+              <TableHead>Checked in</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {filtered.map((a) => (
+              <TableRow key={a.ticketId}>
+                <TableCell data-label="Name">{a.name}</TableCell>
+                <TableCell data-label="Email">{a.email}</TableCell>
+                <TableCell data-label="Tier">{a.tier}</TableCell>
+                <TableCell data-label="Order date">{a.orderDate}</TableCell>
+                <TableCell data-label="Checked in">
+                  {a.checkedIn ? 'Yes' : 'No'}
+                  {a.checkInMethod === 'manual' && (
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      <Badge variant="outline" className="mr-1">
+                        Manual
+                      </Badge>
+                      {a.checkedInBy ? `by ${a.checkedInBy}` : ''}
+                      {a.checkedInAt ? ` at ${formatDateTime(a.checkedInAt)}` : ''}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell data-label="Actions">
+                  {!a.checkedIn && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPending(a)}
+                      aria-label={`Check in ${a.name}`}
+                    >
+                      Check in
+                    </Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
 
       <Dialog
         open={pending !== null}
@@ -211,15 +235,11 @@ export default function AttendeesPage() {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setPending(null)}
-              disabled={submitting}
-            >
+            <Button variant="outline" onClick={() => setPending(null)} disabled={submitting}>
               Cancel
             </Button>
             <Button onClick={confirmCheckIn} disabled={submitting}>
-              {submitting ? 'Checking in‚Ä¶' : 'Confirm check-in'}
+              {submitting ? 'Checking inÖ' : 'Confirm check-in'}
             </Button>
           </DialogFooter>
         </DialogContent>
