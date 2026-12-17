@@ -10,8 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NotificationForm } from '@/components/settings/notification-form';
 import { PasswordForm } from '@/components/settings/password-form';
 import { ProfileForm } from '@/components/settings/profile-form';
-import { WalletForm } from '@/components/settings/wallet-form';
-import { DeleteAccount } from '@/components/settings/delete-account';
+import { DeleteAccount, WalletForm } from '@/components/settings/settings-guards';
+import { ErrorState } from '@/components/feedback/error-state';
 import type { User } from '@/types';
 
 /**
@@ -160,9 +160,11 @@ function SettingsShell() {
         <header className="space-y-2">
           <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
         </header>
-        <p role="alert" className="text-sm font-medium text-destructive">
-          Could not load your account. Try again in a moment.
-        </p>
+        <ErrorState
+          title="Could not load your account"
+          description="Try again in a moment."
+          onRetry={() => void mutate()}
+        />
       </div>
     );
   }
