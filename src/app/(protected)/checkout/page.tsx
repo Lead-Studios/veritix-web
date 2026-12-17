@@ -16,7 +16,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingState } from '@/components/feedback/loading-state';
-import { PromoCode } from '@/components/checkout/promo-code';
 import { OrderSummary } from '@/components/checkout/order-summary';
 import { useCart } from '@/context/cart-context';
 import { formatDateTime } from '@/lib/format';
@@ -101,7 +100,6 @@ export default function CheckoutPage() {
           <Button variant="ghost" size="sm" className="self-start" onClick={clear}>
             Clear cart
           </Button>
-          <PromoCode onApply={async () => ({ valid: true, discountMinor: 0 })} />
         </CardContent>
       </Card>
 
@@ -146,6 +144,7 @@ export default function CheckoutPage() {
       </Card>
 
       <PaymentStep
+        buyer={buyer}
         eventId={event.id}
         lines={lines}
         amountStroops={usdMinorToStroops(totalMinor)}
