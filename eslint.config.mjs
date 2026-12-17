@@ -35,6 +35,12 @@ const eslintConfig = defineConfig([
       "@typescript-eslint/no-unused-vars": "error",
     },
   },
+  {
+    files: ["next.config.js"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
   // This must stay a standalone `globalIgnores` entry. A bare `ignores` key
   // inside a config object is a per-config exclude list, not a global one, so
   // converting it would silently start linting .next/** and coverage/** and
