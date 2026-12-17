@@ -22,6 +22,7 @@ export const routes = {
   dashboardEvents: '/dashboard/events',
   dashboardEventNew: '/dashboard/events/new',
   dashboardEventEdit: (id: string) => `/dashboard/events/${id}/edit`,
+  dashboardEventAttendees: (id: string) => `/dashboard/events/${id}/attendees`,
   myTickets: '/my-tickets',
   myTicket: (id: string) => `/my-tickets/${id}`,
   checkout: '/checkout',
