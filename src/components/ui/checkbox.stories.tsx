@@ -12,7 +12,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function CheckboxExample({ indeterminate = false, disabled = false }: { indeterminate?: boolean; disabled?: boolean }) {
+function CheckboxExample({
+  indeterminate = false,
+  disabled = false,
+}: {
+  indeterminate?: boolean;
+  disabled?: boolean;
+}) {
   const [checked, setChecked] = React.useState(false);
   return (
     <label className="flex items-center gap-2 text-sm">
@@ -28,15 +34,17 @@ function CheckboxExample({ indeterminate = false, disabled = false }: { indeterm
 }
 
 export const Unchecked: Story = { render: () => <CheckboxExample /> };
-export const Checked: Story = { args: { checked: true }, render: () => <CheckboxExample /> };
+export const Checked: Story = {
+  args: { checked: true },
+  render: () => <CheckboxExample />,
+};
 export const Indeterminate: Story = { render: () => <CheckboxExample indeterminate /> };
 export const Disabled: Story = { render: () => <CheckboxExample disabled /> };
 export const Invalid: Story = {
   args: { 'aria-invalid': true },
   render: () => (
     <label className="flex items-center gap-2 text-sm text-destructive">
-      <Checkbox aria-label="Required consent" aria-invalid />
-      I accept the terms
+      <Checkbox aria-label="Required consent" aria-invalid />I accept the terms
     </label>
   ),
 };
