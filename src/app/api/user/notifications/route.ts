@@ -13,9 +13,46 @@ const notificationBody = z.object({
   ticketSales: z.boolean().optional(),
   settlementAlerts: z.boolean().optional(),
   marketing: z.boolean().optional(),
+  eventReminders: z.boolean().optional(),
+  orderReceipts: z.boolean().optional(),
 });
 
 type NotificationState = z.infer<typeof notificationBody>;
+
+const responseKeys = [
+  'emailDigest',
+  'productUpdates',
+  'ticketSales',
+  'settlementAlerts',
+  'marketing',
+  'eventReminders',
+  'orderReceipts',
+] as const;
+
+function pickKnown(input: unknown): NotificationState {
+  const out: NotificationState = {};
+  if (!input || typeof input !== 'object') return out;
+  const rec = input as Record<string, unknown>;
+  for (const key of responseKeys) {
+    const value = rec[key];
+    if (typeof value === 'boolean') out[key] = value;
+  }
+  return out;
+}
+
+export async function GET(request: NextRequest) {
+  const userId = await readSessionUserId(request);
+  if (!userId) return unauthorized();
+
+  try {
+    const data = await callBackend<Partial<NotificationState>>('/user/notifications', {
+      userId,
+    });
+    return NextResponse.json(pickKnown(data), { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    return toResponse(error);
+  }
+}
 
 export async function PATCH(request: NextRequest) {
   const userId = await readSessionUserId(request);
@@ -57,15 +94,7 @@ export async function PATCH(request: NextRequest) {
       ...Object.fromEntries(changes),
     });
 
-    // Return only values we actually know: an omitted field from the backend
-    // must leave the caller's stored value untouched instead of turning it off.
-    const response: NotificationState = {};
-    for (const key of Object.keys(notificationBody.shape) as Array<keyof NotificationState>) {
-      const value = updated[key];
-      if (typeof value === 'boolean') response[key] = value;
-    }
-
-    return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(pickKnown(updated), { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return toResponse(error);
   }
