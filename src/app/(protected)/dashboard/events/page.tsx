@@ -32,26 +32,39 @@ export default function OrganizerEventsPage() {
   const router = useRouter();
   const { data, error, isLoading, mutate } = useSWR<Paginated<VeritixEvent>>(EVENTS_KEY);
   const [duplicatingId, setDuplicatingId] = React.useState<string | null>(null);
+  const [workingId, setWorkingId] = React.useState<string | null>(null);
 
   const events = data?.items ?? [];
 
   const handleDuplicate = async (event: VeritixEvent) => {
     if (duplicatingId) return;
     setDuplicatingId(event.id);
-
     try {
       const draft = duplicateEvent(event);
       const created = await api.post<VeritixEvent>('/events', draft);
-      toast.success(`Duplicated “${event.title}”`);
+      toast.success(`Duplicated â€œ${event.title}â€`);
       router.push(routes.dashboardEventEdit(created.id));
     } catch (duplicateError) {
       toast.error(
-        duplicateError instanceof Error
-          ? duplicateError.message
-          : 'Could not duplicate the event',
+        duplicateError instanceof Error ? duplicateError.message : 'Could not duplicate the event',
       );
     } finally {
       setDuplicatingId(null);
+    }
+  };
+
+  const runAction = async (event: VeritixEvent, action: 'publish' | 'unpublish' | 'cancel') => {
+    if (workingId) return;
+    setWorkingId(event.id);
+    try {
+      await api.post(`/events/${encodeURIComponent(event.id)}/${action}`);
+      await mutate();
+      const label = action === 'publish' ? 'Published' : action === 'unpublish' ? 'Unpublished' : 'Cancelled';
+      toast.success(`${label} "${event.title}"`);
+    } catch (actionError) {
+      toast.error(actionError instanceof Error ? actionError.message : `Could not ${action} event`);
+    } finally {
+      setWorkingId(null);
     }
   };
 
@@ -74,9 +87,7 @@ export default function OrganizerEventsPage() {
     return (
       <div className="space-y-6">
         {heading}
-        <p role="status" className="sr-only">
-          Loading your events
-        </p>
+        <p role="status" className="sr-only">Loading your events</p>
         <div className="space-y-2">
           {Array.from({ length: 3 }).map((_, index) => (
             <Skeleton key={index} className="h-12" />
@@ -106,7 +117,6 @@ export default function OrganizerEventsPage() {
   return (
     <div className="space-y-6">
       {heading}
-
       <Table>
         <TableCaption className="sr-only">Your events</TableCaption>
         <TableHeader>
@@ -142,24 +152,29 @@ export default function OrganizerEventsPage() {
                     size="sm"
                     variant="ghost"
                     onClick={() => void handleDuplicate(event)}
-                    disabled={duplicatingId !== null}
+                    disabled={duplicatingId !== null || workingId !== null}
                     aria-label={`Duplicate ${event.title}`}
                   >
-                    {duplicatingId === event.id ? 'Duplicating…' : 'Duplicate'}
+                    {duplicatingId === event.id ? 'Duplicatingâ€¦' : 'Duplicate'}
                   </Button>
                   <Button asChild size="sm" variant="ghost">
                     <Link href={routes.event(event.slug)}>View</Link>
                   </Button>
                   <PublishToggle
-                    published={event.status === 'published'}
-                    onChange={() => {}}
+                    status={event.status}
+                    tierCount={event.tiers.length}
+                    onPublish={() => void runAction(event, 'publish')}
+                    onUnpublish={() => void runAction(event, 'unpublish')}
                   />
-                  <CancelEventDialog
-                    eventTitle={event.title}
-                    buyerCount={event.tiers.reduce((sum, t) => sum + t.quantitySold, 0)}
-                    totalRefundedMinor={0}
-                    onCancel={async () => {}}
-                  />
+                  {(event.status === 'draft' || event.status === 'published') && (
+                    <CancelEventDialog
+                      eventTitle={event.title}
+                      ticketCount={event.tiers.reduce((sum, t) => sum + t.quantitySold, 0)}
+                      refundValueMinor={0}
+                      currency={event.tiers[0]?.currency ?? 'USD'}
+                      onConfirm={() => runAction(event, 'cancel')}
+                    />
+                  )}
                 </div>
               </TableCell>
             </TableRow>

@@ -17,9 +17,6 @@ export function PublishToggle({
   onPublish,
   onUnpublish,
 }: PublishToggleProps) {
-  // The reason the button is disabled lived only in `title`, which is not
-  // reliably announced and is unreachable by keyboard. It is rendered as real
-  // text and wired up with aria-describedby instead.
   const publishHintId = React.useId();
   const needsTier = tierCount === 0;
 
@@ -30,6 +27,8 @@ export function PublishToggle({
       </Button>
     );
   }
+
+  if (status !== 'draft') return null;
 
   return (
     <div className="flex flex-col items-start gap-1">
