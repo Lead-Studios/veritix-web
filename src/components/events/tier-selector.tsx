@@ -6,7 +6,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { TicketTier } from '@/types';
+import { useRouter } from 'next/navigation';
+import { MAX_QUANTITY_PER_TIER_PER_ORDER, useCart } from '@/context/cart-context';
+import { routes } from '@/lib/routes';
+import type { TicketTier, VeritixEvent } from '@/types';
 
 /**
  * Ticket tier picker for the event detail page.
@@ -24,6 +27,8 @@ export interface TierSelectorProps {
   /** Receives the tier id to quantity map whenever the selection changes. */
   onSelectionChange?: (selection: Record<string, number>) => void;
   className?: string;
+  /** When set, a Checkout button adds the selection to the cart. */
+  event?: VeritixEvent;
 }
 
 function remainingFor(tier: TicketTier): number {
@@ -32,11 +37,22 @@ function remainingFor(tier: TicketTier): number {
 
 export function TierSelector({
   tiers,
-  maxPerTier = 10,
+  maxPerTier = MAX_QUANTITY_PER_TIER_PER_ORDER,
   onSelectionChange,
   className,
+  event,
 }: TierSelectorProps) {
   const [selection, setSelection] = React.useState<Record<string, number>>({});
+  const { addItem } = useCart();
+  const router = useRouter();
+
+  const checkout = () => {
+    if (!event) return;
+    for (const [tierId, quantity] of Object.entries(selection)) {
+      addItem(event, tierId, quantity);
+    }
+    router.push(routes.checkout);
+  };
 
   const currency = tiers[0]?.currency ?? 'USD';
 
@@ -149,6 +165,11 @@ export function TierSelector({
           {formatCurrency(totalMinor, currency)}
         </span>
       </div>
+      {event && (
+        <Button className="w-full" disabled={itemCount === 0} onClick={checkout}>
+          Checkout
+        </Button>
+      )}
     </div>
   );
 }

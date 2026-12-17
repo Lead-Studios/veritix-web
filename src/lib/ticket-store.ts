@@ -105,15 +105,22 @@ export async function redeemTicketAtomic(
   ticketId: string,
   eventId: string,
   now = new Date(),
+  organizerId?: string,
 ): Promise<RedeemResult> {
   const base = backendBase();
   if (!base) return redeemTicket(ticketId, eventId, now);
 
   const response = await fetch(`${base}/tickets/${encodeURIComponent(ticketId)}/redeem`, {
     method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      // Server-to-server credential; the backend rejects anonymous redemptions.
+      ...(process.env.BACKEND_API_TOKEN
+        ? { Authorization: `Bearer ${process.env.BACKEND_API_TOKEN}` }
+        : {}),
+    },
     cache: 'no-store',
-    body: JSON.stringify({ eventId, usedAt: now.toISOString() }),
+    body: JSON.stringify({ eventId, organizerId, usedAt: now.toISOString() }),
   });
 
   const payload: unknown = await response.json().catch(() => undefined);

@@ -4,14 +4,14 @@ import * as React from 'react';
 import { Suspense } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
-import { fetcher } from '@/lib/api-client';
+import { apiRequest, fetcher } from '@/lib/api-client';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { NotificationForm } from '@/components/settings/notification-form';
 import { PasswordForm } from '@/components/settings/password-form';
 import { ProfileForm } from '@/components/settings/profile-form';
-import { WalletForm } from '@/components/settings/wallet-form';
-import { DeleteAccount } from '@/components/settings/delete-account';
+import { DeleteAccount, WalletForm } from '@/components/settings/settings-guards';
+import { ErrorState } from '@/components/feedback/error-state';
 import type { User } from '@/types';
 
 /**
@@ -123,7 +123,14 @@ function SettingsContent({
         <TabsContent value="account" className="max-w-xl">
           <PasswordForm />
           <div className="mt-8">
-            <DeleteAccount onDelete={async () => {}} />
+            <DeleteAccount
+              email={user.email}
+              onDelete={async () => {
+                await apiRequest('/user/profile', { method: 'DELETE' });
+                await apiRequest('/auth/logout', { method: 'POST' }).catch(() => undefined);
+                window.location.assign('/');
+              }}
+            />
           </div>
         </TabsContent>
 
@@ -135,10 +142,17 @@ function SettingsContent({
           <WalletForm
             walletAddress={user.walletAddress ?? null}
             hasPendingPayouts={false}
-            onConnect={async () => {
-              // Placeholder - issue requires rendering the form
+            onConnect={async (address) => {
+              const saved = await apiRequest<{ address: string }>('/user/wallet', {
+                method: 'PATCH',
+                body: { address },
+              });
+              onSaved({ ...user, walletAddress: saved.address });
             }}
-            onDisconnect={async () => {}}
+            onDisconnect={async () => {
+              await apiRequest('/user/wallet', { method: 'DELETE' });
+              onSaved({ ...user, walletAddress: undefined });
+            }}
           />
         </TabsContent>
       </Tabs>
@@ -160,9 +174,11 @@ function SettingsShell() {
         <header className="space-y-2">
           <h1 className="text-3xl font-semibold tracking-tight">Settings</h1>
         </header>
-        <p role="alert" className="text-sm font-medium text-destructive">
-          Could not load your account. Try again in a moment.
-        </p>
+        <ErrorState
+          title="Could not load your account"
+          description="Try again in a moment."
+          onRetry={() => void mutate()}
+        />
       </div>
     );
   }

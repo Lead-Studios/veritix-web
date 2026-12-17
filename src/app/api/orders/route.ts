@@ -1,6 +1,26 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { OrderStatus } from '@/types';
-import { forwardToBackend, toResponse, unauthorized } from '@/lib/api/server';
+import { z } from 'zod';
+import {
+  forwardToBackend,
+  readSessionUserId,
+  toResponse,
+  unauthorized,
+} from '@/lib/api/server';
+import { findEventById } from '@/lib/events';
+import { usdMinorToStroops } from '@/lib/xlm-quote';
+
+const draftSchema = z.object({
+  eventId: z.string().min(1),
+  buyerAddress: z.string().regex(/^G[A-Z2-7]{55}$/),
+  lines: z
+    .array(z.object({ tierId: z.string().min(1), quantity: z.number().int().min(1).max(4) }))
+    .min(1)
+    .max(20),
+  buyer: z
+    .object({ name: z.string().trim().min(1).max(120), email: z.string().trim().email() })
+    .optional(),
+});
 
 /**
  * Order and escrow endpoints used by the checkout payment step.
@@ -23,14 +43,6 @@ import { forwardToBackend, toResponse, unauthorized } from '@/lib/api/server';
  * signed-in buyer who initiated checkout.
  */
 
-interface OrderDraft {
-  eventId: string;
-  buyerAddress: string;
-  /** Stroops, as a string so it survives JSON without losing precision. */
-  amountStroops: string;
-  lines: Array<{ tierId: string; quantity: number }>;
-}
-
 interface OrderRecord {
   id: string;
   status: OrderStatus;
@@ -50,23 +62,22 @@ export async function POST(request: NextRequest) {
   const sessionUserId = await readSessionUserId(request);
   if (!sessionUserId) return unauthorized();
 
-  const draft = (await request.json().catch(() => null)) as OrderDraft | null;
-
-  if (
-    !draft ||
-    typeof draft.eventId !== 'string' ||
-    typeof draft.buyerAddress !== 'string'
-  ) {
-    return badRequest('An order needs an eventId and a buyerAddress');
+  const parsed = draftSchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return badRequest('An order needs an eventId, a buyerAddress and valid ticket lines');
   }
+  const draft = parsed.data;
 
-  if (!Array.isArray(draft.lines) || draft.lines.length === 0) {
-    return badRequest('An order needs at least one ticket line');
+  // The amount is never taken from the client: price the lines here.
+  const event = findEventById(draft.eventId);
+  if (!event) return badRequest('Unknown event');
+  let totalMinor = 0;
+  for (const line of draft.lines) {
+    const tier = event.tiers.find((candidate) => candidate.id === line.tierId);
+    if (!tier) return badRequest(`Unknown ticket tier: ${line.tierId}`);
+    totalMinor += tier.priceMinor * line.quantity;
   }
-
-  if (!/^\d+$/.test(draft.amountStroops ?? '')) {
-    return badRequest('amountStroops must be a whole number of stroops');
-  }
+  const amountStroops = usdMinorToStroops(totalMinor).toString();
 
   try {
     // The backend opens the escrow account and prepares the payment envelope.
@@ -76,8 +87,9 @@ export async function POST(request: NextRequest) {
         eventId: draft.eventId,
         buyerId: sessionUserId,
         buyerAddress: draft.buyerAddress,
-        amountStroops: draft.amountStroops,
+        amountStroops,
         lines: draft.lines,
+        buyer: draft.buyer,
         // The order is only ever created in a pending state.
         status: 'pending' satisfies OrderStatus,
       }),

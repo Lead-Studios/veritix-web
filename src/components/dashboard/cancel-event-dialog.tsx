@@ -20,8 +20,7 @@ interface CancelEventDialogProps {
   ticketCount: number;
   refundValueMinor: number;
   currency?: string;
-  disabled?: boolean;
-  onConfirm: () => void | Promise<void>;
+  onConfirm: () => void;
 }
 
 export function CancelEventDialog({
@@ -29,13 +28,11 @@ export function CancelEventDialog({
   ticketCount,
   refundValueMinor,
   currency = 'USD',
-  disabled = false,
   onConfirm,
 }: CancelEventDialogProps) {
   const [open, setOpen] = React.useState(false);
   const [confirmText, setConfirmText] = React.useState('');
   const [touched, setTouched] = React.useState(false);
-  const [submitting, setSubmitting] = React.useState(false);
   const canConfirm = confirmText.trim() === eventTitle;
   const invalid = touched && confirmText.trim() !== eventTitle;
   const inputId = React.useId();
@@ -62,50 +59,35 @@ export function CancelEventDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="destructive" disabled={disabled}>
-          Cancel
-        </Button>
-      </DialogTrigger>
-      <DialogContent closeOnOverlayClick={!submitting}>
-        <DialogHeader>
-          <DialogTitle>Cancel {eventTitle}?</DialogTitle>
-          <DialogDescription>
-            This refunds {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'} totalling{' '}
-            {formatCurrency(refundValueMinor, currency)} and cannot be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-1.5">
-          <Label htmlFor={inputId} required>
-            Type ì{eventTitle}î to confirm
-          </Label>
-          <Input
-            id={inputId}
-            value={confirmText}
-            onChange={(e) => {
-              setTouched(true);
-              setConfirmText(e.target.value);
-            }}
-            required
-            aria-invalid={invalid || undefined}
-            aria-describedby={hintId}
-          />
-          <p id={hintId} className="text-sm text-muted-foreground">
-            {canConfirm
-              ? 'Confirmed. The button below is now enabled.'
-              : `The text must match ì${eventTitle}î exactly.`}
-          </p>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleOpenChange(false)} disabled={submitting}>
-            Keep event
-          </Button>
-          <Button variant="destructive" disabled={!canConfirm || submitting} onClick={() => void handleConfirm()}>
-            {submitting ? 'CancellingÖ' : 'Cancel event and refund'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <div className="space-y-3 rounded-lg border border-border p-4">
+      <p className="text-sm text-muted-foreground">
+        This refunds {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'} totalling{' '}
+        {formatCurrency(refundValueMinor, currency)} and cannot be undone.
+      </p>
+      <div className="space-y-1.5">
+        <Label htmlFor={inputId} required>
+          Type ‚Äú{eventTitle}‚Äù to confirm
+        </Label>
+        <Input
+          id={inputId}
+          value={confirmText}
+          onChange={(e) => {
+            setTouched(true);
+            setConfirmText(e.target.value);
+          }}
+          required
+          aria-invalid={invalid || undefined}
+          aria-describedby={hintId}
+        />
+        <p id={hintId} className="text-sm text-muted-foreground">
+          {canConfirm
+            ? 'Confirmed. The button below is now enabled.'
+            : `The text must match ‚Äú${eventTitle}‚Äù exactly.`}
+        </p>
+      </div>
+      <Button variant="destructive" disabled={!canConfirm} onClick={onConfirm}>
+        Cancel event and refund
+      </Button>
+    </div>
   );
 }

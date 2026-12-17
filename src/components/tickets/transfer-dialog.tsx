@@ -6,6 +6,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const STELLAR_ADDRESS = /^G[A-Z2-7]{55}$/;
+
+export function isValidRecipient(value: string): boolean {
+  const recipient = value.trim();
+  return EMAIL.test(recipient) || STELLAR_ADDRESS.test(recipient);
+}
+
 interface TransferDialogProps {
   onTransfer: (recipient: string) => Promise<void>;
 }
@@ -19,10 +27,14 @@ export function TransferDialog({ onTransfer }: TransferDialogProps) {
   const errorId = `${recipientId}-error`;
 
   const submit = async () => {
+    if (!isValidRecipient(recipient)) {
+      setError('Enter a valid email address or Stellar account address (G…).');
+      return;
+    }
     setPending(true);
     setError(null);
     try {
-      await onTransfer(recipient);
+      await onTransfer(recipient.trim());
     } catch (cause) {
       setError(
         cause instanceof Error

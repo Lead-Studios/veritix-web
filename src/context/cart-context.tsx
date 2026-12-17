@@ -35,6 +35,8 @@ export interface CartContextValue extends CartState {
   /** Total number of tickets selected. */
   itemCount: number;
   currency: string;
+  /** False until the stored cart has been read on mount. */
+  hydrated: boolean;
 }
 
 const STORAGE_KEY = 'veritix.cart';
@@ -63,6 +65,7 @@ function readStoredCart(): CartState {
       !parsed ||
       typeof parsed !== 'object' ||
       !parsed.event ||
+      typeof parsed.event.id !== 'string' ||
       !Array.isArray(parsed.lines)
     ) {
       return EMPTY_CART;
@@ -96,10 +99,14 @@ function writeStoredCart(state: CartState): void {
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = React.useState<CartState>(EMPTY_CART);
+  const [hydrated, setHydrated] = React.useState(false);
 
   // Restore after mount so the server and the first client render agree.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  React.useEffect(() => setCart(readStoredCart()), []);
+  React.useEffect(() => {
+    setCart(readStoredCart());
+    setHydrated(true);
+  }, []);
 
   /** Update state and the stored copy together, so they cannot drift. */
   const update = React.useCallback((getNext: (current: CartState) => CartState) => {
@@ -163,6 +170,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clear = React.useCallback(() => update(() => EMPTY_CART), [update]);
 
+  // sessionStorage is client-controlled, so tier prices restored from it are
+  // replaced with the server's copy of the event (or the cart dropped if gone).
+  const storedEventId = cart.event?.id;
+  React.useEffect(() => {
+    if (!storedEventId) return;
+    let cancelled = false;
+    fetch(`/api/events/${encodeURIComponent(storedEventId)}`)
+      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
+      .then((fresh: VeritixEvent) => {
+        if (cancelled) return;
+        setCart((current) =>
+          current.event?.id === fresh.id ? { ...current, event: fresh } : current,
+        );
+      })
+      .catch((status) => {
+        if (!cancelled && status === 404) update(() => EMPTY_CART);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [storedEventId, update]);
+
   const value = React.useMemo<CartContextValue>(() => {
     const tiers = cart.event?.tiers ?? [];
 
@@ -185,8 +214,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       totalMinor,
       itemCount,
       currency: tiers[0]?.currency ?? 'USD',
+      hydrated,
     };
-  }, [cart, addItem, updateQuantity, removeItem, clear]);
+  }, [cart, hydrated, addItem, updateQuantity, removeItem, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

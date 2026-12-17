@@ -2,14 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { findOwnedEvent, transitionEvent, type EventAction } from '@/lib/events';
 import { readSessionUserId, unauthorized } from '@/lib/api/server';
 
-/**
- * Shared pieces of the organizer-only `/api/events/[id]/*` routes.
- */
-
-/**
- * The response for an event that is missing *or* belongs to someone else.
- * One message for both, so the two cases are indistinguishable to the caller.
- */
 export function eventNotFound(): NextResponse {
   return NextResponse.json(
     { message: 'Event not found.' },
@@ -19,10 +11,10 @@ export function eventNotFound(): NextResponse {
 
 const PAST_TENSE: Record<EventAction, string> = {
   publish: 'published',
+  unpublish: 'unpublished',
   cancel: 'cancelled',
 };
 
-/** Build the POST handler for a lifecycle action such as publish or cancel. */
 export function lifecycleRoute(action: EventAction) {
   return async function POST(
     request: NextRequest,
