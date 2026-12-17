@@ -19,7 +19,7 @@ import { ErrorState } from '@/components/feedback/error-state';
 import { LoadingState } from '@/components/feedback/loading-state';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { routes } from '@/lib/routes';
-import type { Order, OrderStatus } from '@/types';
+import type { Order, OrderStatus, VeritixEvent } from '@/types';
 
 /**
  * Confirmation for a completed purchase.
@@ -53,6 +53,9 @@ export default function OrderConfirmationPage({
   } = useSWR<Order>(`/orders/${id}`, {
     refreshInterval: (latest) => (latest?.status === 'pending' ? POLL_INTERVAL_MS : 0),
   });
+  const { data: event } = useSWR<VeritixEvent>(
+    order ? `/events/${encodeURIComponent(order.eventId)}` : null,
+  );
 
   if (error) {
     return (
@@ -70,26 +73,6 @@ export default function OrderConfirmationPage({
 
   const isPending = order.status === 'pending';
   const escrowReference = order.tickets.find((ticket) => ticket.escrowId)?.escrowId;
-  const event: VeritixEvent = {
-    id: order.eventId,
-    slug: '',
-    title: 'Event',
-    description: '',
-    venue: '',
-    city: '',
-    startsAt: order.createdAt,
-    endsAt: order.createdAt,
-    status: 'published',
-    organizer: { id: '1', name: 'Organizer', verified: false },
-    tiers: order.tickets.map((t) => ({
-      id: t.tierId,
-      name: 'Ticket',
-      priceMinor: Math.floor(order.totalMinor / Math.max(1, order.tickets.length)),
-      currency: order.currency,
-      quantityTotal: 10,
-      quantitySold: 1,
-    })),
-  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -125,13 +108,18 @@ export default function OrderConfirmationPage({
         >
           <p className="font-medium text-foreground">This payment did not go through</p>
           <p className="text-muted-foreground">
-            Nothing was charged. Your tickets are still in your cart if you want to try
-            again.
+            Nothing was charged. Your cart was cleared, so pick your tickets again to
+            retry.
           </p>
+          {event && (
+            <Link href={routes.event(event.slug)} className="font-medium underline">
+              Back to {event.title}
+            </Link>
+          )}
         </div>
       )}
 
-      {order.status === 'paid' && (
+      {order.status === 'paid' && event && (
         <Receipt order={order} event={event} paymentReference={escrowReference} />
       )}
 

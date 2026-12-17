@@ -196,6 +196,8 @@ export function PaymentStep({
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptsRef = React.useRef(0);
   const pollErrorsRef = React.useRef(0);
+  /** Order created but not yet submitted (e.g. the signature was rejected). */
+  const pendingOrderRef = React.useRef<OrderRecord | null>(null);
 
   React.useEffect(
     () => () => {
@@ -314,7 +316,7 @@ export function PaymentStep({
     try {
       // 1. Create the order and its escrow; the backend prepares the envelope.
       setStatus('preparing');
-      const created = await apiRequest<OrderRecord>('/orders', {
+      const created = pendingOrderRef.current ?? await apiRequest<OrderRecord>('/orders', {
         method: 'POST',
         body: {
           eventId,
@@ -325,6 +327,7 @@ export function PaymentStep({
       });
 
       if (!mountedRef.current) return;
+      pendingOrderRef.current = created;
       setOrder(created);
 
       if (!created.paymentXdr) {
@@ -354,6 +357,7 @@ export function PaymentStep({
       });
 
       if (!mountedRef.current) return;
+      pendingOrderRef.current = null;
       setOrder(submitted);
       attemptsRef.current = 0;
       pollErrorsRef.current = 0;
