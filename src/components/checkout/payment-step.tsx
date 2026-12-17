@@ -78,6 +78,8 @@ export type PaymentStatus =
 export interface PaymentStepProps {
   eventId: string;
   lines: Array<{ tierId: string; quantity: number }>;
+  /** Name and email the tickets are issued to; payment waits until both are valid. */
+  buyer?: { name: string; email: string };
   /** Order total in stroops. Rendered through `formatXLM`. */
   amountStroops: bigint;
   /** Fires once the backend confirms the transaction; the order is paid then. */
@@ -184,6 +186,7 @@ export function PaymentStep({
   eventId,
   lines,
   amountStroops,
+  buyer,
   onPaid,
   pollIntervalMs = 4_000,
   maxPollAttempts = 30,
@@ -321,6 +324,7 @@ export function PaymentStep({
           buyerAddress: address,
           amountStroops: amountStroops.toString(),
           lines,
+          buyer,
         },
       });
 
@@ -362,7 +366,11 @@ export function PaymentStep({
       if (!mountedRef.current) return;
       setStatus(classify(error, 'sign'));
     }
-  }, [address, amountStroops, eventId, lines, pollForSettlement]);
+  }, [address, amountStroops, buyer, eventId, lines, pollForSettlement]);
+
+  const buyerValid =
+    !buyer ||
+    (buyer.name.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email.trim()));
 
   const isBusy =
     status === 'connecting' ||
@@ -546,7 +554,7 @@ export function PaymentStep({
       <CardFooter className="justify-end">
         <Button
           type="button"
-          disabled={!address || isBusy || isPaid || isAwaitingRetry}
+          disabled={!address || !buyerValid || isBusy || isPaid || isAwaitingRetry}
           onClick={() => void pay()}
         >
           {isBusy && <LoaderCircle className="animate-spin" aria-hidden="true" />}

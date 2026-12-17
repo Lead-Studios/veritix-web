@@ -161,7 +161,7 @@ export default async function EventDetailPage({ params }: EventDetailPageProps) 
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <TierSelector tiers={event.tiers} />
+              <TierSelector tiers={event.tiers} event={event} />
             </CardContent>
           </Card>
 
