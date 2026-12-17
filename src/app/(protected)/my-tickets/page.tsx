@@ -30,9 +30,15 @@ export default function MyTicketsPage() {
   React.useEffect(() => {
     let cancelled = false;
     fetch('/api/tickets')
-      .then((response) =>
-        response.ok ? response.json() : Promise.reject(response.status),
-      )
+      .then((response) => {
+        if (response.status === 401) {
+          window.location.assign(
+            `${routes.login}?next=${encodeURIComponent(routes.myTickets)}`,
+          );
+          return new Promise<never>(() => {});
+        }
+        return response.ok ? response.json() : Promise.reject(response.status);
+      })
       .then((data: Ticket[]) => {
         if (!cancelled) setTickets(Array.isArray(data) ? data : []);
       })
