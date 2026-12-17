@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LoadingState } from '@/components/feedback/loading-state';
+import { ErrorState } from '@/components/feedback/error-state';
 import { TicketQr } from '@/components/tickets/ticket-qr';
 import { RefundDialog } from '@/components/tickets/refund-dialog';
 import { TransferDialog } from '@/components/tickets/transfer-dialog';
@@ -26,22 +27,36 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = React.useState<Ticket | null | undefined>(undefined);
   const [showTransfer, setShowTransfer] = React.useState(false);
   const [showRefund, setShowRefund] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
     fetch(`/api/tickets/${id}`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`Ticket request failed (${res.status})`);
+        return res.json();
+      })
       .then((data: Ticket | null) => {
         if (!cancelled) setTicket(data);
       })
       .catch(() => {
-        if (!cancelled) setTicket(null);
+        if (!cancelled) setLoadError(true);
       });
     return () => {
       cancelled = true;
     };
   }, [id]);
 
+  if (loadError) {
+    return (
+      <ErrorState
+        title="We could not load this ticket"
+        description="Try again in a moment."
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
   if (ticket === null) return notFound();
   // A bare "Loading ticket…" paragraph announces nothing, so a screen-reader
   // user is left in silence with no sign that anything is happening.
