@@ -7,23 +7,27 @@ import { Label } from '@/components/ui/label';
 import type { TicketTier } from '@/types';
 
 type DraftTier = Pick<TicketTier, 'name' | 'priceMinor' | 'quantityTotal'>;
-
-/**
- * Internal representation that carries a stable client-side key alongside each
- * tier. Keying rows by a stable id means removing row 0 of 3 does not shift
- * focus to what was row 1.
- */
 type KeyedTier = DraftTier & { key: string };
 
-let counter = 0;
-const nextKey = () => `tier-${++counter}`;
+const createKey = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const toKeyed = (tiers: DraftTier[]): KeyedTier[] =>
-  tiers.map((t) => ({ ...t, key: nextKey() }));
+  tiers.map((tier) => ({ ...tier, key: createKey() }));
 
 const strip = (tiers: KeyedTier[]): DraftTier[] =>
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  tiers.map(({ key: _k, ...t }) => t);
+  tiers.map(({ key: _key, ...tier }) => tier);
+
+function sameTiers(left: DraftTier[], right: DraftTier[]): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((tier, index) => {
+    const other = right[index];
+    return (
+      tier.name === other?.name &&
+      tier.priceMinor === other?.priceMinor &&
+      tier.quantityTotal === other?.quantityTotal
+    );
+  });
+}
 
 export function TierEditor({
   tiers,
@@ -34,21 +38,30 @@ export function TierEditor({
 }) {
   const baseId = React.useId();
   const [rows, setRows] = React.useState<KeyedTier[]>(() => toKeyed(tiers));
+  const previousTiersRef = React.useRef<DraftTier[]>(tiers);
+
+  React.useEffect(() => {
+    if (sameTiers(previousTiersRef.current, tiers)) return;
+    previousTiersRef.current = tiers;
+    setRows(toKeyed(tiers));
+  }, [tiers]);
 
   const commit = (next: KeyedTier[]) => {
     setRows(next);
-    onChange(strip(next));
+    const stripped = strip(next);
+    previousTiersRef.current = stripped;
+    onChange(stripped);
   };
 
   const addTier = () =>
-    commit([...rows, { key: nextKey(), name: '', priceMinor: 0, quantityTotal: 0 }]);
+    commit([...rows, { key: createKey(), name: '', priceMinor: 0, quantityTotal: 0 }]);
 
-  const removeTier = (key: string) => commit(rows.filter((r) => r.key !== key));
+  const removeTier = (key: string) => commit(rows.filter((row) => row.key !== key));
 
   const updateTier = (key: string, patch: Partial<DraftTier>) =>
-    commit(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+    commit(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
-  const invalid = rows.some((t) => t.priceMinor < 0 || t.quantityTotal < 0);
+  const invalid = rows.some((tier) => tier.priceMinor < 0 || tier.quantityTotal < 0);
   const errorId = `${baseId}-error`;
 
   return (
@@ -58,10 +71,11 @@ export function TierEditor({
         const priceId = `${baseId}-${tier.key}-price`;
         const qtyId = `${baseId}-${tier.key}-qty`;
         const humanIndex = index + 1;
+        const priceInvalid = tier.priceMinor < 0;
+        const quantityInvalid = tier.quantityTotal < 0;
 
         return (
           <div key={tier.key} className="rounded-md border border-input p-3 space-y-3">
-            {/* Name */}
             <div className="space-y-1.5">
               <Label htmlFor={nameId}>Tier {humanIndex} name</Label>
               <Input
@@ -69,12 +83,9 @@ export function TierEditor({
                 value={tier.name}
                 placeholder="e.g. General Admission"
                 onChange={(e) => updateTier(tier.key, { name: e.target.value })}
-                aria-invalid={invalid || undefined}
-                aria-describedby={invalid ? errorId : undefined}
               />
             </div>
 
-            {/* Price and quantity */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor={priceId}>Price (minor units)</Label>
@@ -87,8 +98,8 @@ export function TierEditor({
                   onChange={(e) =>
                     updateTier(tier.key, { priceMinor: Math.max(0, Number(e.target.value)) })
                   }
-                  aria-invalid={tier.priceMinor < 0 || undefined}
-                  aria-describedby={invalid ? errorId : undefined}
+                  aria-invalid={priceInvalid || undefined}
+                  aria-describedby={priceInvalid ? errorId : undefined}
                 />
               </div>
               <div className="space-y-1.5">
@@ -102,8 +113,8 @@ export function TierEditor({
                   onChange={(e) =>
                     updateTier(tier.key, { quantityTotal: Math.max(0, Number(e.target.value)) })
                   }
-                  aria-invalid={tier.quantityTotal < 0 || undefined}
-                  aria-describedby={invalid ? errorId : undefined}
+                  aria-invalid={quantityInvalid || undefined}
+                  aria-describedby={quantityInvalid ? errorId : undefined}
                 />
               </div>
             </div>
