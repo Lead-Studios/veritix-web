@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/card';
 import { apiRequest } from '@/lib/api-client';
 import { env } from '@/lib/env';
+import { freighterWallet } from '@/lib/freighter';
 import { formatXLM } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { OrderStatus } from '@/types';
@@ -78,6 +79,8 @@ export type PaymentStatus =
 export interface PaymentStepProps {
   eventId: string;
   lines: Array<{ tierId: string; quantity: number }>;
+  /** Name and email the tickets are issued to; payment waits until both are valid. */
+  buyer?: { name: string; email: string };
   /** Order total in stroops. Rendered through `formatXLM`. */
   amountStroops: bigint;
   /** Fires once the backend confirms the transaction; the order is paid then. */
@@ -92,14 +95,7 @@ const MAX_POLL_ERRORS = 3;
 
 /** Freighter injects itself on the page under one of these names. */
 function freighter(): FreighterProvider | null {
-  if (typeof window === 'undefined') return null;
-
-  const injected = window as unknown as {
-    freighterApi?: FreighterProvider;
-    freighter?: FreighterProvider;
-  };
-
-  return injected.freighterApi ?? injected.freighter ?? null;
+  return freighterWallet();
 }
 
 /** The wallet must be on the network this app targets, or the envelope is void. */
@@ -175,7 +171,21 @@ function classify(error: unknown, phase: 'connect' | 'sign'): PaymentStatus {
   ) {
     return 'insufficient';
   }
-  if (text.includes('network') || text.includes('passphrase')) return 'network-mismatch';
+  if (
+    text.includes('passphrase') ||
+    text.includes('wrong network') ||
+    text.includes('network mismatch')
+  ) {
+    return 'network-mismatch';
+  }
+  if (
+    text.includes('failed to fetch') ||
+    text.includes('network error') ||
+    text.includes('networkerror') ||
+    text.includes('timeout')
+  ) {
+    return 'network-error';
+  }
 
   return phase === 'connect' ? 'no-wallet' : 'failed';
 }
@@ -184,6 +194,7 @@ export function PaymentStep({
   eventId,
   lines,
   amountStroops,
+  buyer,
   onPaid,
   pollIntervalMs = 4_000,
   maxPollAttempts = 30,
@@ -196,6 +207,8 @@ export function PaymentStep({
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const attemptsRef = React.useRef(0);
   const pollErrorsRef = React.useRef(0);
+  /** Order created but not yet submitted (e.g. the signature was rejected). */
+  const pendingOrderRef = React.useRef<OrderRecord | null>(null);
 
   React.useEffect(
     () => () => {
@@ -314,17 +327,19 @@ export function PaymentStep({
     try {
       // 1. Create the order and its escrow; the backend prepares the envelope.
       setStatus('preparing');
-      const created = await apiRequest<OrderRecord>('/orders', {
+      const created = pendingOrderRef.current ?? await apiRequest<OrderRecord>('/orders', {
         method: 'POST',
         body: {
           eventId,
           buyerAddress: address,
           amountStroops: amountStroops.toString(),
           lines,
+          buyer,
         },
       });
 
       if (!mountedRef.current) return;
+      pendingOrderRef.current = created;
       setOrder(created);
 
       if (!created.paymentXdr) {
@@ -354,6 +369,7 @@ export function PaymentStep({
       });
 
       if (!mountedRef.current) return;
+      pendingOrderRef.current = null;
       setOrder(submitted);
       attemptsRef.current = 0;
       pollErrorsRef.current = 0;
@@ -362,7 +378,11 @@ export function PaymentStep({
       if (!mountedRef.current) return;
       setStatus(classify(error, 'sign'));
     }
-  }, [address, amountStroops, eventId, lines, pollForSettlement]);
+  }, [address, amountStroops, buyer, eventId, lines, pollForSettlement]);
+
+  const buyerValid =
+    !buyer ||
+    (buyer.name.trim().length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyer.email.trim()));
 
   const isBusy =
     status === 'connecting' ||
@@ -546,7 +566,7 @@ export function PaymentStep({
       <CardFooter className="justify-end">
         <Button
           type="button"
-          disabled={!address || isBusy || isPaid || isAwaitingRetry}
+          disabled={!address || !buyerValid || isBusy || isPaid || isAwaitingRetry}
           onClick={() => void pay()}
         >
           {isBusy && <LoaderCircle className="animate-spin" aria-hidden="true" />}

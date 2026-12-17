@@ -42,7 +42,7 @@ export default function OrganizerEventsPage() {
     try {
       const draft = duplicateEvent(event);
       const created = await api.post<VeritixEvent>('/events', draft);
-      toast.success(`Duplicated "${event.title}"`);
+      toast.success(`Duplicated “${event.title}”`);
       router.push(routes.dashboardEventEdit(created.id));
     } catch (duplicateError) {
       toast.error(
@@ -130,7 +130,10 @@ export default function OrganizerEventsPage() {
           {events.map((event) => (
             <TableRow key={event.id}>
               <TableCell data-label="Event">
-                <Link href={routes.dashboardEventEdit(event.id)} className="font-medium underline-offset-4 hover:underline">
+                <Link
+                  href={routes.dashboardEventEdit(event.id)}
+                  className="font-medium underline-offset-4 hover:underline"
+                >
                   {event.title}
                 </Link>
               </TableCell>
@@ -152,7 +155,7 @@ export default function OrganizerEventsPage() {
                     disabled={duplicatingId !== null || workingId !== null}
                     aria-label={`Duplicate ${event.title}`}
                   >
-                    {duplicatingId === event.id ? 'Duplicating�' : 'Duplicate'}
+                    {duplicatingId === event.id ? 'Duplicating…' : 'Duplicate'}
                   </Button>
                   <Button asChild size="sm" variant="ghost">
                     <Link href={routes.event(event.slug)}>View</Link>

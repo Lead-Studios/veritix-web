@@ -52,9 +52,6 @@ export function OrderSummary({
       )}
     >
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-lg font-semibold leading-tight tracking-tight">
-          Order summary
-        </h2>
         <p className="text-sm text-muted-foreground">
           {itemCount} {itemCount === 1 ? 'ticket' : 'tickets'}
         </p>

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LoadingState } from '@/components/feedback/loading-state';
+import { ErrorState } from '@/components/feedback/error-state';
 import { TicketQr } from '@/components/tickets/ticket-qr';
 import { RefundDialog } from '@/components/tickets/refund-dialog';
 import { TransferDialog } from '@/components/tickets/transfer-dialog';
@@ -26,22 +27,36 @@ export default function TicketDetailPage() {
   const [ticket, setTicket] = React.useState<Ticket | null | undefined>(undefined);
   const [showTransfer, setShowTransfer] = React.useState(false);
   const [showRefund, setShowRefund] = React.useState(false);
+  const [loadError, setLoadError] = React.useState(false);
 
   React.useEffect(() => {
     let cancelled = false;
     fetch(`/api/tickets/${id}`)
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`Ticket request failed (${res.status})`);
+        return res.json();
+      })
       .then((data: Ticket | null) => {
         if (!cancelled) setTicket(data);
       })
       .catch(() => {
-        if (!cancelled) setTicket(null);
+        if (!cancelled) setLoadError(true);
       });
     return () => {
       cancelled = true;
     };
   }, [id]);
 
+  if (loadError) {
+    return (
+      <ErrorState
+        title="We could not load this ticket"
+        description="Try again in a moment."
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
   if (ticket === null) return notFound();
   // A bare "Loading ticket…" paragraph announces nothing, so a screen-reader
   // user is left in silence with no sign that anything is happening.
@@ -104,7 +119,13 @@ export default function TicketDetailPage() {
           <DialogHeader>
             <DialogTitle>Transfer ticket</DialogTitle>
           </DialogHeader>
-          <TransferDialog onTransfer={async () => setShowTransfer(false)} />
+          <TransferDialog
+            onTransfer={async (recipient) => {
+              await postTicketAction(ticket.id, { action: 'transfer', recipient });
+              setTicket({ ...ticket, status: 'transferred' });
+              setShowTransfer(false);
+            }}
+          />
         </DialogContent>
       </Dialog>
 
@@ -113,18 +134,53 @@ export default function TicketDetailPage() {
           <DialogHeader>
             <DialogTitle>Request refund</DialogTitle>
           </DialogHeader>
-          <RefundDialog
-            ticketStatus={ticket.status}
-            refundPolicy="30-day refund policy applies."
-            onSubmit={() => setShowRefund(false)}
-          />
+          <EventRefundDialog ticket={ticket} />
         </DialogContent>
       </Dialog>
 
       <TicketQr
-        signedPayload={ticket.id}
+        signedPayload={(ticket as Ticket & { signedPayload?: string }).signedPayload ?? ''}
         label={`QR code for ticket ${ticket.id}, status ${ticket.status}`}
       />
     </div>
+  );
+}
+
+async function postTicketAction(id: string, body: Record<string, string>): Promise<unknown> {
+  const res = await fetch(`/api/tickets/${id}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => null)) as { message?: string } | null;
+  if (!res.ok) throw new Error(data?.message ?? 'The request could not be completed.');
+  return data;
+}
+
+function EventRefundDialog({ ticket }: { ticket: Ticket }) {
+  const [policy, setPolicy] = React.useState('Loading the refund policy…');
+  const [result, setResult] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    fetch(`/api/events/${encodeURIComponent(ticket.eventId)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((event: { refundPolicy?: string } | null) =>
+        setPolicy(event?.refundPolicy ?? 'Refunds follow the organizer\'s policy for this event.'),
+      )
+      .catch(() => setPolicy('Refunds follow the organizer\'s policy for this event.'));
+  }, [ticket.eventId]);
+
+  if (result) return <p role="status" className="text-sm">{result}</p>;
+  return (
+    <RefundDialog
+      ticketStatus={ticket.status}
+      refundPolicy={policy}
+      onSubmit={(reason) => {
+        postTicketAction(ticket.id, { action: 'refund', reason }).then(
+          () => setResult('Refund request submitted. We will email you the outcome.'),
+          (error: Error) => setResult(error.message),
+        );
+      }}
+    />
   );
 }

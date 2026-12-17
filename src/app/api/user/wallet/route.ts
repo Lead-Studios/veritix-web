@@ -104,6 +104,22 @@ export async function PATCH(request: NextRequest) {
   }
 }
 
+/** DELETE /api/user/wallet: disconnect the payout wallet. */
+export async function DELETE(request: NextRequest) {
+  const userId = await readSessionUserId(request);
+  if (!userId) return unauthorized();
+
+  try {
+    await callBackend<WalletRecord>('/user/wallet', { userId, address: null, label: null });
+    return NextResponse.json(
+      { address: null, label: null, updatedAt: new Date().toISOString() },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (error) {
+    return toResponse(error);
+  }
+}
+
 function str(value: unknown): string | undefined {
   return typeof value === 'string' && value ? value : undefined;
 }
