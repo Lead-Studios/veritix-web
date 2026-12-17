@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { isAuthPath, isProtectedPath, routes } from '@/lib/routes';
-
-/** Name of the session cookie set by the auth flow. */
-const SESSION_COOKIE = 'veritix_session';
+import { SESSION_COOKIE_NAME } from '@/lib/session';
 
 /**
  * Route guard. Protected routes require a session cookie; authenticated users
@@ -14,19 +12,30 @@ const SESSION_COOKIE = 'veritix_session';
  * authorization one. Every API route and server action must still verify the
  * session itself before trusting it.
  */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const hasSession = Boolean(request.cookies.get(SESSION_COOKIE)?.value);
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  let hasSession = Boolean(token);
+
+  if (token) {
+    const { verifySession } = await import('@/lib/session');
+    hasSession = Boolean(await verifySession(token));
+  }
 
   if (isProtectedPath(pathname) && !hasSession) {
     const url = request.nextUrl.clone();
     url.pathname = routes.login;
     // Preserve where the user was heading so login can send them back.
     url.searchParams.set('next', `${pathname}${search}`);
-    return NextResponse.redirect(url);
+    const response = NextResponse.redirect(url);
+    if (token) response.cookies.delete(SESSION_COOKIE_NAME);
+    return response;
   }
 
   if (isAuthPath(pathname) && hasSession) {
+    if (pathname === routes.resetPassword || pathname.startsWith(`${routes.resetPassword}/`)) {
+      return NextResponse.next();
+    }
     const url = request.nextUrl.clone();
     url.pathname = routes.dashboard;
     url.search = '';
