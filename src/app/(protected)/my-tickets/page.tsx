@@ -11,6 +11,13 @@ import { formatDate } from '@/lib/format';
 import { routes } from '@/lib/routes';
 import type { Ticket, TicketStatus } from '@/types';
 
+/** `/api/tickets` adds the event's title and dates to each ticket. */
+type TicketRow = Ticket & {
+  eventTitle?: string;
+  eventStartsAt?: string;
+  eventEndsAt?: string;
+};
+
 const STATUS_VARIANT: Record<
   TicketStatus,
   'success' | 'secondary' | 'warning' | 'outline'
@@ -22,10 +29,11 @@ const STATUS_VARIANT: Record<
 };
 
 export default function MyTicketsPage() {
-  const [tickets, setTickets] = React.useState<Ticket[] | null>(null);
+  const [tickets, setTickets] = React.useState<TicketRow[] | null>(null);
   const [error, setError] = React.useState(false);
   // Captured once on mount: Date.now() must not be called during render.
   const [now] = React.useState(() => Date.now());
+  const [attempt, setAttempt] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -43,7 +51,7 @@ export default function MyTicketsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   if (error) {
     return (
@@ -55,6 +63,7 @@ export default function MyTicketsPage() {
           onRetry={() => {
             setError(false);
             setTickets(null);
+            setAttempt((n) => n + 1);
           }}
         />
       </div>
@@ -83,8 +92,11 @@ export default function MyTicketsPage() {
     );
   }
 
-  const upcoming = tickets.filter((ticket) => new Date(ticket.issuedAt).getTime() >= now);
-  const past = tickets.filter((ticket) => new Date(ticket.issuedAt).getTime() < now);
+  // Split on when the event ends; a ticket with no known event stays upcoming.
+  const endsAt = (ticket: TicketRow) =>
+    ticket.eventEndsAt ? new Date(ticket.eventEndsAt).getTime() : Infinity;
+  const upcoming = tickets.filter((ticket) => endsAt(ticket) >= now);
+  const past = tickets.filter((ticket) => endsAt(ticket) < now);
 
   return (
     <div className="space-y-6">
@@ -123,11 +135,13 @@ export default function MyTicketsPage() {
                         backend contract to fill them in. The reference and
                         issue date are what the response actually supports. */}
                     <span className="min-w-0 space-y-0.5">
-                      <span className="block truncate font-mono text-sm">
-                        {ticket.id}
+                      <span className="block truncate font-medium">
+                        {ticket.eventTitle ?? ticket.id}
                       </span>
                       <span className="block text-sm text-muted-foreground">
-                        Issued {formatDate(ticket.issuedAt)}
+                        {ticket.eventStartsAt
+                          ? formatDate(ticket.eventStartsAt)
+                          : `Issued ${formatDate(ticket.issuedAt)}`}
                       </span>
                     </span>
                     <Badge variant={STATUS_VARIANT[ticket.status]}>{ticket.status}</Badge>
