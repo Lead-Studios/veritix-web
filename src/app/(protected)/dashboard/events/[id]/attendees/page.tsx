@@ -30,6 +30,7 @@ import { EmptyState } from '@/components/feedback/empty-state';
 import { ErrorState } from '@/components/feedback/error-state';
 import { LoadingState } from '@/components/feedback/loading-state';
 import { ApiError, api } from '@/lib/api-client';
+import { exportAttendeesToCSV } from '@/lib/csv';
 import { formatDateTime } from '@/lib/format';
 
 interface Attendee {
@@ -112,8 +113,12 @@ export default function AttendeesPage() {
   const filtered = React.useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return attendees;
-    return attendees.filter((a) => a.name.toLowerCase().includes(needle));
+    return attendees.filter((a) => {
+      return a.name.toLowerCase().includes(needle) || a.email.toLowerCase().includes(needle);
+    });
   }, [attendees, query]);
+
+  const exportDate = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="space-y-4">
@@ -126,7 +131,7 @@ export default function AttendeesPage() {
           id="attendee-search"
           type="search"
           value={query}
-          placeholder="Name"
+          placeholder="Name or email"
           onChange={(e) => setQuery(e.target.value)}
           aria-describedby="attendee-result-count"
         />
@@ -144,7 +149,7 @@ export default function AttendeesPage() {
           onRetry={() => mutate()}
         />
       ) : isLoading && !data ? (
-        <LoadingState label="Loading attendees…" />
+        <LoadingState label="Loading attendeesâ€¦" />
       ) : attendees.length === 0 ? (
         <EmptyState
           title="No attendees yet"
@@ -223,7 +228,7 @@ export default function AttendeesPage() {
               Cancel
             </Button>
             <Button onClick={confirmCheckIn} disabled={submitting}>
-              {submitting ? 'Checking in…' : 'Confirm check-in'}
+              {submitting ? 'Checking inâ€¦' : 'Confirm check-in'}
             </Button>
           </DialogFooter>
         </DialogContent>
