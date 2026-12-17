@@ -12,7 +12,7 @@ describe('POST /api/auth/logout', () => {
       'veritix_session',
     ]);
     expect(
-      response.cookies.getAll().every(({ expires }) => expires?.getTime() === 0),
+      response.cookies.getAll().every(({ expires }) => new Date(expires).getTime() === 0),
     ).toBe(true);
   });
 });
