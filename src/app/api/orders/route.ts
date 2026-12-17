@@ -104,6 +104,9 @@ export async function POST(request: NextRequest) {
 
 /** Submit the wallet-signed envelope. The order moves on, but never to `paid`. */
 export async function PATCH(request: NextRequest) {
+  const sessionUserId = await readSessionUserId(request);
+  if (!sessionUserId) return unauthorized();
+
   const body = (await request.json().catch(() => null)) as {
     orderId?: string;
     signedXdr?: string;
@@ -116,7 +119,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const order = await forwardToBackend<OrderRecord>(`/orders/${body.orderId}/submit`, {
       method: 'POST',
-      body: JSON.stringify({ signedXdr: body.signedXdr }),
+      body: JSON.stringify({ signedXdr: body.signedXdr, buyerId: sessionUserId }),
     });
 
     return NextResponse.json(order);
