@@ -5,7 +5,7 @@ describe('POST /api/auth/logout', () => {
   it('expires both supported session cookies without caching the response', async () => {
     const response = await POST();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(204);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(response.cookies.getAll().map(({ name }) => name)).toEqual([
       'session_user_id',
