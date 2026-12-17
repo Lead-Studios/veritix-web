@@ -19,6 +19,12 @@ const dateString = (label: string) =>
     .min(1, `${label} is required`)
     .refine((value) => !Number.isNaN(Date.parse(value)), `${label} is not a valid date`);
 
+/**
+ * The smallest quantity a tier can have. Exported so the tier editor enforces
+ * the same floor the schema does and the two cannot drift.
+ */
+export const MIN_TIER_QUANTITY = 1;
+
 export const ticketTierInputSchema = z.object({
   name: requiredText('Tier name', 80),
   /** Integer minor units, so a price never picks up floating-point cents. */
@@ -27,7 +33,10 @@ export const ticketTierInputSchema = z.object({
     .string()
     .trim()
     .regex(/^[A-Z]{3}$/, 'Currency must be a three-letter code'),
-  quantityTotal: z.number().int().min(1, 'Quantity must be at least 1'),
+  quantityTotal: z
+    .number()
+    .int()
+    .min(MIN_TIER_QUANTITY, `Quantity must be at least ${MIN_TIER_QUANTITY}`),
 });
 
 export const revenueSplitInputSchema = z.object({
