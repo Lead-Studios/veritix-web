@@ -7,6 +7,7 @@ import type { EventStatus } from '@/types';
 interface PublishToggleProps {
   status: EventStatus;
   tierCount: number;
+  disabled?: boolean;
   onPublish: () => void;
   onUnpublish: () => void;
 }
@@ -14,6 +15,7 @@ interface PublishToggleProps {
 export function PublishToggle({
   status,
   tierCount,
+  disabled = false,
   onPublish,
   onUnpublish,
 }: PublishToggleProps) {
@@ -22,7 +24,7 @@ export function PublishToggle({
 
   if (status === 'published') {
     return (
-      <Button variant="outline" onClick={onUnpublish}>
+      <Button variant="outline" onClick={onUnpublish} disabled={disabled}>
         Unpublish
       </Button>
     );
@@ -34,7 +36,7 @@ export function PublishToggle({
     <div className="flex flex-col items-start gap-1">
       <Button
         onClick={onPublish}
-        disabled={needsTier}
+        disabled={disabled || needsTier}
         aria-describedby={needsTier ? publishHintId : undefined}
       >
         Publish

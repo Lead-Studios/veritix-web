@@ -155,7 +155,7 @@ export default function OrganizerEventsPage() {
                     disabled={duplicatingId !== null || workingId !== null}
                     aria-label={`Duplicate ${event.title}`}
                   >
-                    {duplicatingId === event.id ? 'Duplicating…' : 'Duplicate'}
+                    {duplicatingId === event.id ? 'Duplicating�' : 'Duplicate'}
                   </Button>
                   <Button asChild size="sm" variant="ghost">
                     <Link href={routes.event(event.slug)}>View</Link>
@@ -172,6 +172,7 @@ export default function OrganizerEventsPage() {
                       ticketCount={event.tiers.reduce((sum, t) => sum + t.quantitySold, 0)}
                       refundValueMinor={0}
                       currency={event.tiers[0]?.currency ?? 'USD'}
+                      disabled={workingId === event.id}
                       onConfirm={() => runAction(event, 'cancel')}
                     />
                   )}

@@ -2,6 +2,15 @@
 
 import * as React from 'react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatCurrency } from '@/lib/format';
@@ -21,12 +30,33 @@ export function CancelEventDialog({
   currency = 'USD',
   onConfirm,
 }: CancelEventDialogProps) {
+  const [open, setOpen] = React.useState(false);
   const [confirmText, setConfirmText] = React.useState('');
   const [touched, setTouched] = React.useState(false);
   const canConfirm = confirmText.trim() === eventTitle;
   const invalid = touched && confirmText.trim() !== eventTitle;
   const inputId = React.useId();
   const hintId = `${inputId}-hint`;
+
+  const handleOpenChange = (next: boolean) => {
+    if (!next && submitting) return;
+    setOpen(next);
+    if (!next) {
+      setConfirmText('');
+      setTouched(false);
+    }
+  };
+
+  const handleConfirm = async () => {
+    if (!canConfirm || submitting) return;
+    setSubmitting(true);
+    try {
+      await onConfirm();
+      handleOpenChange(false);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-4">
@@ -36,7 +66,7 @@ export function CancelEventDialog({
       </p>
       <div className="space-y-1.5">
         <Label htmlFor={inputId} required>
-          Type ì{eventTitle}î to confirm
+          Type ‚Äú{eventTitle}‚Äù to confirm
         </Label>
         <Input
           id={inputId}
@@ -52,7 +82,7 @@ export function CancelEventDialog({
         <p id={hintId} className="text-sm text-muted-foreground">
           {canConfirm
             ? 'Confirmed. The button below is now enabled.'
-            : `The text must match ì${eventTitle}î exactly.`}
+            : `The text must match ‚Äú${eventTitle}‚Äù exactly.`}
         </p>
       </div>
       <Button variant="destructive" disabled={!canConfirm} onClick={onConfirm}>
