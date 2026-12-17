@@ -43,7 +43,7 @@ const registerSchema = z
       .trim()
       .min(1, 'Confirm your password'),
     acceptTerms: z.literal(true, {
-      errorMap: () => ({ message: 'You must accept the terms and conditions' }),
+      error: 'You must accept the terms and conditions',
     }),
   })
   .superRefine((values, ctx) => {
