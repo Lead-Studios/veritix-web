@@ -8,48 +8,51 @@ import { formatCurrency } from '@/lib/format';
 
 interface CancelEventDialogProps {
   eventTitle: string;
-  buyerCount: number;
+  ticketCount: number;
   refundValueMinor: number;
+  currency?: string;
   onConfirm: () => void;
 }
 
 export function CancelEventDialog({
   eventTitle,
-  buyerCount,
+  ticketCount,
   refundValueMinor,
+  currency = 'USD',
   onConfirm,
 }: CancelEventDialogProps) {
   const [confirmText, setConfirmText] = React.useState('');
+  const [touched, setTouched] = React.useState(false);
   const canConfirm = confirmText.trim() === eventTitle;
+  const invalid = touched && confirmText.trim() !== eventTitle;
   const inputId = React.useId();
   const hintId = `${inputId}-hint`;
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-4">
       <p className="text-sm text-muted-foreground">
-        {/* Refunds are a destructive, irreversible action, so the consequence is
-            stated in words and in currency rather than as "minor units". */}
-        This refunds {buyerCount} {buyerCount === 1 ? 'buyer' : 'buyers'} totalling{' '}
-        {formatCurrency(refundValueMinor)} and cannot be undone.
+        This refunds {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'} totalling{' '}
+        {formatCurrency(refundValueMinor, currency)} and cannot be undone.
       </p>
       <div className="space-y-1.5">
-        {/* The confirmation field had a placeholder and no label, so an
-            irreversible action was gated behind an unnamed text box. */}
         <Label htmlFor={inputId} required>
-          Type ‚Äú{eventTitle}‚Äù to confirm
+          Type ì{eventTitle}î to confirm
         </Label>
         <Input
           id={inputId}
           value={confirmText}
-          onChange={(e) => setConfirmText(e.target.value)}
+          onChange={(e) => {
+            setTouched(true);
+            setConfirmText(e.target.value);
+          }}
           required
-          aria-invalid={!canConfirm}
+          aria-invalid={invalid || undefined}
           aria-describedby={hintId}
         />
         <p id={hintId} className="text-sm text-muted-foreground">
           {canConfirm
             ? 'Confirmed. The button below is now enabled.'
-            : `The text must match ‚Äú${eventTitle}‚Äù exactly.`}
+            : `The text must match ì${eventTitle}î exactly.`}
         </p>
       </div>
       <Button variant="destructive" disabled={!canConfirm} onClick={onConfirm}>
