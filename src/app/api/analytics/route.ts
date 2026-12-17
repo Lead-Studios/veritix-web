@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { queryAnalytics } from '@/lib/analytics';
 import { demoHeaders, demoPayload } from '@/lib/demo-data';
+import { readSessionUserId, unauthorized } from '@/lib/api/server';
 
 /**
  * GET /api/analytics
