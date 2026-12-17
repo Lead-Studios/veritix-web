@@ -35,6 +35,8 @@ export interface CartContextValue extends CartState {
   /** Total number of tickets selected. */
   itemCount: number;
   currency: string;
+  /** False until the stored cart has been read on mount. */
+  hydrated: boolean;
 }
 
 const STORAGE_KEY = 'veritix.cart';
@@ -96,10 +98,14 @@ function writeStoredCart(state: CartState): void {
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = React.useState<CartState>(EMPTY_CART);
+  const [hydrated, setHydrated] = React.useState(false);
 
   // Restore after mount so the server and the first client render agree.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  React.useEffect(() => setCart(readStoredCart()), []);
+  React.useEffect(() => {
+    setCart(readStoredCart());
+    setHydrated(true);
+  }, []);
 
   /** Update state and the stored copy together, so they cannot drift. */
   const update = React.useCallback((getNext: (current: CartState) => CartState) => {
@@ -185,8 +191,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       totalMinor,
       itemCount,
       currency: tiers[0]?.currency ?? 'USD',
+      hydrated,
     };
-  }, [cart, addItem, updateQuantity, removeItem, clear]);
+  }, [cart, hydrated, addItem, updateQuantity, removeItem, clear]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

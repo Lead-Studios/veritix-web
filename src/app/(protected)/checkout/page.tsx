@@ -21,6 +21,7 @@ import { OrderSummary } from '@/components/checkout/order-summary';
 import { useCart } from '@/context/cart-context';
 import { formatDateTime } from '@/lib/format';
 import { routes } from '@/lib/routes';
+import { usdMinorToStroops } from '@/lib/xlm-quote';
 
 /**
  * Checkout for the current cart.
@@ -38,6 +39,7 @@ export default function CheckoutPage() {
     itemCount,
     currency,
     clear,
+    hydrated,
   } = useCart();
 
   const [buyer, setBuyer] = React.useState({ name: '', email: '' });
@@ -45,9 +47,9 @@ export default function CheckoutPage() {
   const hasOrder = Boolean(event) && lines.length > 0;
 
   React.useEffect(() => {
-    if (hasOrder) return;
+    if (!hydrated || hasOrder) return;
     router.replace(event ? routes.event(event.slug) : routes.events);
-  }, [event, hasOrder, router]);
+  }, [event, hasOrder, hydrated, router]);
 
   // Render the redirect target's placeholder rather than an empty order.
   if (!event || lines.length === 0) {
@@ -146,7 +148,7 @@ export default function CheckoutPage() {
       <PaymentStep
         eventId={event.id}
         lines={lines}
-        amountStroops={BigInt(totalMinor)}
+        amountStroops={usdMinorToStroops(totalMinor)}
         onPaid={({ id }) => {
           clear();
           router.replace(routes.order(id));
