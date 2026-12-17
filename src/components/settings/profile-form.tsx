@@ -134,7 +134,7 @@ export function ProfileForm({ user, className, onSaved }: ProfileFormProps) {
         body = { displayName: displayName.trim() };
       }
 
-      const updated = await api.patch<User>('/settings/profile', body);
+      const updated = await api.patch<User>('/user/profile', body);
       const next = { ...user, ...updated, name: updated.name ?? displayName.trim() };
 
       setSavedName(next.name);
