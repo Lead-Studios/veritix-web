@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NextResponse, type NextRequest } from 'next/server';
 import {
   callBackend,
+  forwardToBackend,
   readSessionUserId,
   toResponse,
   unauthorized,
@@ -94,6 +95,22 @@ export async function PATCH(request: NextRequest) {
     // The response changes the row the session was rendered from, so it must
     // not be cached anywhere on the way back.
     return NextResponse.json(response, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    return toResponse(error);
+  }
+}
+
+/** DELETE /api/user/profile: delete the signed-in user's account. */
+export async function DELETE(request: NextRequest) {
+  const userId = await readSessionUserId(request);
+  if (!userId) return unauthorized();
+
+  try {
+    await forwardToBackend('/user/profile', {
+      method: 'DELETE',
+      body: JSON.stringify({ userId }),
+    });
+    return NextResponse.json({ deleted: true }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     return toResponse(error);
   }
