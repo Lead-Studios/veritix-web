@@ -55,8 +55,7 @@ function quantityError(quantity: number): string | null {
   return null;
 }
 
-let counter = 0;
-const nextKey = () => `tier-${++counter}`;
+const createKey = () => `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const toKeyed = (tiers: DraftTier[]): KeyedTier[] =>
   tiers.map((t) => ({ ...t, key: nextKey(), priceInput: formatPrice(t.priceMinor) }));
@@ -74,10 +73,19 @@ export function TierEditor({
 }) {
   const baseId = React.useId();
   const [rows, setRows] = React.useState<KeyedTier[]>(() => toKeyed(tiers));
+  const previousTiersRef = React.useRef<DraftTier[]>(tiers);
+
+  React.useEffect(() => {
+    if (sameTiers(previousTiersRef.current, tiers)) return;
+    previousTiersRef.current = tiers;
+    setRows(toKeyed(tiers));
+  }, [tiers]);
 
   const commit = (next: KeyedTier[]) => {
     setRows(next);
-    onChange(strip(next));
+    const stripped = strip(next);
+    previousTiersRef.current = stripped;
+    onChange(stripped);
   };
 
   const addTier = () =>
@@ -86,7 +94,7 @@ export function TierEditor({
       { key: nextKey(), name: '', priceMinor: 0, priceInput: '0.00', quantityTotal: 0 },
     ]);
 
-  const removeTier = (key: string) => commit(rows.filter((r) => r.key !== key));
+  const removeTier = (key: string) => commit(rows.filter((row) => row.key !== key));
 
   const updateTier = (key: string, patch: Partial<KeyedTier>) =>
     commit(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -111,7 +119,6 @@ export function TierEditor({
 
         return (
           <div key={tier.key} className="rounded-md border border-input p-3 space-y-3">
-            {/* Name */}
             <div className="space-y-1.5">
               <Label htmlFor={nameId}>Tier {humanIndex} name</Label>
               <Input
@@ -122,7 +129,6 @@ export function TierEditor({
               />
             </div>
 
-            {/* Price and quantity */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor={priceId}>Price</Label>
