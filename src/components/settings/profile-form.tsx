@@ -129,16 +129,19 @@ export function ProfileForm({ user, className, onSaved }: ProfileFormProps) {
 
     setSaving(true);
     try {
-      // FormData only when there is a file: a name-only change should not carry
-      // a multipart body, and a JSON body is easier for the route to validate.
-      let body: FormData | { displayName: string };
+      const body: { displayName: string; avatarUrl?: string } = {
+        displayName: displayName.trim(),
+      };
       if (avatar) {
-        const form = new FormData();
-        form.set('displayName', displayName.trim());
-        form.set('avatar', avatar);
-        body = form;
-      } else {
-        body = { displayName: displayName.trim() };
+        body.avatarUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (typeof reader.result === 'string') resolve(reader.result);
+            else reject(new Error('Could not read the selected image'));
+          };
+          reader.onerror = () => reject(new Error('Could not read the selected image'));
+          reader.readAsDataURL(avatar);
+        });
       }
 
       const updated = await api.patch<User>('/user/profile', body);

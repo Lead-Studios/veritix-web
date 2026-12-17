@@ -39,7 +39,7 @@ export const PREFERENCE_KEYS = ['eventReminders', 'orderReceipts', 'marketing'] 
 
 export type PreferenceKey = (typeof PREFERENCE_KEYS)[number];
 
-export const PREFERENCE_PATH = '/settings/notifications';
+export const PREFERENCE_PATH = '/user/notifications';
 
 const LABELS: Record<PreferenceKey, { title: string; description: string }> = {
   eventReminders: {

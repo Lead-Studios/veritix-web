@@ -46,7 +46,32 @@ export async function PATCH(request: NextRequest) {
   const userId = await readSessionUserId(request);
   if (!userId) return unauthorized();
 
-  const raw = await request.json().catch(() => null);
+  const contentType = request.headers.get('content-type') ?? '';
+  let raw: unknown = null;
+
+  if (contentType.includes('multipart/form-data')) {
+    const form = await request.formData().catch(() => null);
+    if (!form) {
+      return NextResponse.json({ message: 'Check the profile details and try again.' }, { status: 422 });
+    }
+    const displayName = form.get('displayName');
+    const avatarUrl = form.get('avatarUrl');
+    const city = form.get('city');
+    const avatar = form.get('avatar');
+    raw = {
+      ...(typeof displayName === 'string' ? { displayName } : {}),
+      ...(typeof avatarUrl === 'string' ? { avatarUrl } : {}),
+      ...(typeof city === 'string' ? { city } : {}),
+    };
+    if (!raw.avatarUrl && avatar instanceof File && avatar.size > 0) {
+      const bytes = Buffer.from(await avatar.arrayBuffer());
+      const mime = avatar.type || 'application/octet-stream';
+      raw.avatarUrl = `data:${mime};base64,${bytes.toString('base64')}`;
+    }
+  } else {
+    raw = await request.json().catch(() => null);
+  }
+
   const parsed = profileBody.safeParse(raw);
 
   if (!parsed.success) {
