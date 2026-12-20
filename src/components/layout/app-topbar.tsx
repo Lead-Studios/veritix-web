@@ -2,7 +2,6 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import useSWR from 'swr';
 import { toast } from 'react-toastify';
 import { LogOut, Menu, Settings, UserRound } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
@@ -18,14 +17,13 @@ import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { routes } from '@/lib/routes';
-import { fetcher } from '@/lib/api-client';
-import type { User } from '@/types';
+import { useSession } from '@/context/session-context';
 
 export function AppTopbar() {
   const [open, setOpen] = React.useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { data: user } = useSWR<User>('/settings/profile', fetcher);
+  const { user, signOut } = useSession();
   const [lastPathname, setLastPathname] = React.useState(pathname);
 
   // Close the drawer whenever the route changes. Adjusting state during render is
@@ -38,10 +36,9 @@ export function AppTopbar() {
 
   const displayName = user?.name ?? user?.email ?? 'Account';
 
-  const signOut = async () => {
+  const handleSignOut = async () => {
     try {
-      const response = await fetch('/api/auth/logout', { method: 'POST' });
-      if (!response.ok) throw new Error('Sign out request failed');
+      await signOut();
       router.replace(routes.home);
       router.refresh();
     } catch {
@@ -97,7 +94,7 @@ export function AppTopbar() {
                 Settings
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void signOut()}>
+              <DropdownMenuItem onSelect={() => void handleSignOut()}>
                 <LogOut className="size-4" aria-hidden="true" />
                 Sign out
               </DropdownMenuItem>

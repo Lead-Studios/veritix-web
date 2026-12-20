@@ -50,6 +50,7 @@ interface OrderRecord {
   escrowId: string;
   /** Unsigned envelope for the buyer's wallet to sign. */
   paymentXdr?: string;
+  buyerId?: string;
   createdAt: string;
 }
 
@@ -103,6 +104,9 @@ export async function POST(request: NextRequest) {
 
 /** Submit the wallet-signed envelope. The order moves on, but never to `paid`. */
 export async function PATCH(request: NextRequest) {
+  const sessionUserId = await readSessionUserId(request);
+  if (!sessionUserId) return unauthorized();
+
   const body = (await request.json().catch(() => null)) as {
     orderId?: string;
     signedXdr?: string;
@@ -115,7 +119,7 @@ export async function PATCH(request: NextRequest) {
   try {
     const order = await forwardToBackend<OrderRecord>(`/orders/${body.orderId}/submit`, {
       method: 'POST',
-      body: JSON.stringify({ signedXdr: body.signedXdr }),
+      body: JSON.stringify({ signedXdr: body.signedXdr, buyerId: sessionUserId }),
     });
 
     return NextResponse.json(order);
@@ -137,9 +141,15 @@ export async function GET(request: NextRequest) {
   try {
     if (orderId) {
       const order = await forwardToBackend<OrderRecord>(
-        `/orders/${encodeURIComponent(orderId)}`,
+        `/orders/${encodeURIComponent(orderId)}?buyerId=${encodeURIComponent(sessionUserId)}`,
         { method: 'GET' },
       );
+      if (order.buyerId && order.buyerId !== sessionUserId) {
+        return NextResponse.json(
+          { message: 'You do not have access to this order.' },
+          { status: 403 },
+        );
+      }
       return NextResponse.json(order);
     }
 
