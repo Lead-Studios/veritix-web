@@ -7,6 +7,7 @@ import {
   toResponse,
   unauthorized,
 } from '@/lib/api/server';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/password';
 
 /**
  * PATCH /api/user/password
@@ -44,8 +45,8 @@ import {
  * rule the backend still has to duplicate.
  */
 const passwordBody = z.object({
-  currentPassword: z.string().min(1).max(200),
-  newPassword: z.string().min(12).max(200),
+  currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  newPassword: z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH),
 });
 
 export async function PATCH(request: NextRequest) {
@@ -85,9 +86,20 @@ export async function PATCH(request: NextRequest) {
     // The backend hashes, stores, and decides whether `currentPassword` was
     // right. Doing any of that here would put a hash function in the web tier
     // and split the policy across two places.
-    await callBackend('/user/password', { userId, ...parsed.data });
+    const result = await callBackend<{ sessionsRevoked?: number }>('/user/password', {
+      userId,
+      ...parsed.data,
+    });
 
-    return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
+    const sessionsRevoked =
+      result && typeof result.sessionsRevoked === 'number' && Number.isFinite(result.sessionsRevoked)
+        ? result.sessionsRevoked
+        : 0;
+
+    return NextResponse.json(
+      { ok: true, sessionsRevoked },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
   } catch (error) {
     // A backend that echoes the submitted password back inside its own error
     // message would otherwise have that password forwarded to the browser and

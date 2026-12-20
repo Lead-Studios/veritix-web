@@ -11,7 +11,7 @@ import type { User } from '@/types';
 
 const credentialsSchema = z.object({
   email: z.string().trim().email().max(254),
-  password: z.string().min(1).max(128),
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
 });
 
 const backendUserSchema = z.object({
