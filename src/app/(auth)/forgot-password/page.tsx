@@ -50,11 +50,20 @@ export default function ForgotPasswordPage() {
     setEmailForConfirmation(values.email);
     try {
       await api.post('/auth/forgot-password', { email: values.email });
-    } catch {
-      // Intentionally ignore errors: do not reveal account existence.
+      setSubmitted(true);
+      toast.success('If an account exists for that email, a reset link has been sent.');
+    } catch (error) {
+      const status =
+        error && typeof error === 'object' && 'status' in error
+          ? (error as { status?: unknown }).status
+          : undefined;
+      if (typeof status === 'number' && status >= 400 && status < 500) {
+        setSubmitted(true);
+        toast.success('If an account exists for that email, a reset link has been sent.');
+        return;
+      }
+      toast.error('Could not send a reset link right now. Please try again.');
     }
-    setSubmitted(true);
-    toast.success('If an account exists for that email, a reset link has been sent.');
   });
 
   if (submitted) {

@@ -23,8 +23,35 @@ const backendUserSchema = z.object({
   walletAddress: z.string().optional(),
 });
 
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 10;
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+
 function secureCookie(): boolean {
   return process.env.NODE_ENV === 'production';
+}
+
+function clientIp(request: NextRequest): string {
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
+  const realIp = request.headers.get('x-real-ip');
+  return realIp?.trim() || 'unknown';
+}
+
+function isRateLimited(key: string): { limited: boolean; retryAfter: number } {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || entry.resetAt <= now) {
+    loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    return { limited: false, retryAfter: 0 };
+  }
+
+  entry.count += 1;
+  loginAttempts.set(key, entry);
+  if (entry.count > LOGIN_MAX_ATTEMPTS) {
+    return { limited: true, retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  return { limited: false, retryAfter: 0 };
 }
 
 export async function POST(request: NextRequest) {
@@ -33,6 +60,24 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       { message: 'Enter a valid email and password.' },
       { status: 400 },
+    );
+  }
+
+  const ip = clientIp(request);
+  const email = parsed.data.email.toLowerCase();
+  const ipLimit = isRateLimited(`ip:${ip}`);
+  const emailLimit = isRateLimited(`email:${email}`);
+  if (ipLimit.limited || emailLimit.limited) {
+    const retryAfter = Math.max(ipLimit.retryAfter, emailLimit.retryAfter);
+    return NextResponse.json(
+      { message: 'Too many sign-in attempts. Please try again later.' },
+      {
+        status: 429,
+        headers: {
+          'Cache-Control': 'no-store',
+          'Retry-After': String(retryAfter),
+        },
+      },
     );
   }
 
