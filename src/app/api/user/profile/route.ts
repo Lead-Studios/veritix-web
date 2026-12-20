@@ -19,8 +19,11 @@ const httpUrl = z
     }
   }, 'Avatar URL must use http or https');
 
+const DISPLAY_NAME_MIN = 2;
+const DISPLAY_NAME_MAX = 60;
+
 const profileBody = z.object({
-  displayName: z.string().trim().min(2).max(80),
+  displayName: z.string().trim().min(DISPLAY_NAME_MIN).max(DISPLAY_NAME_MAX),
   avatarUrl: httpUrl.max(500).nullable().optional(),
   city: z.string().trim().min(2).max(80).nullable().optional(),
 });
@@ -43,7 +46,32 @@ export async function PATCH(request: NextRequest) {
   const userId = await readSessionUserId(request);
   if (!userId) return unauthorized();
 
-  const raw = await request.json().catch(() => null);
+  const contentType = request.headers.get('content-type') ?? '';
+  let raw: unknown = null;
+
+  if (contentType.includes('multipart/form-data')) {
+    const form = await request.formData().catch(() => null);
+    if (!form) {
+      return NextResponse.json({ message: 'Check the profile details and try again.' }, { status: 422 });
+    }
+    const displayName = form.get('displayName');
+    const avatarUrl = form.get('avatarUrl');
+    const city = form.get('city');
+    const avatar = form.get('avatar');
+    raw = {
+      ...(typeof displayName === 'string' ? { displayName } : {}),
+      ...(typeof avatarUrl === 'string' ? { avatarUrl } : {}),
+      ...(typeof city === 'string' ? { city } : {}),
+    };
+    if (!raw.avatarUrl && avatar instanceof File && avatar.size > 0) {
+      const bytes = Buffer.from(await avatar.arrayBuffer());
+      const mime = avatar.type || 'application/octet-stream';
+      raw.avatarUrl = `data:${mime};base64,${bytes.toString('base64')}`;
+    }
+  } else {
+    raw = await request.json().catch(() => null);
+  }
+
   const parsed = profileBody.safeParse(raw);
 
   if (!parsed.success) {
