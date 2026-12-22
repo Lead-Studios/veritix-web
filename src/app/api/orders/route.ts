@@ -112,14 +112,22 @@ export async function PATCH(request: NextRequest) {
     signedXdr?: string;
   } | null;
 
-  if (!body?.orderId || !body.signedXdr) {
+  const orderId = typeof body?.orderId === 'string' ? body.orderId.trim() : '';
+  const signedXdr = typeof body?.signedXdr === 'string' ? body.signedXdr : '';
+
+  if (!orderId || !signedXdr) {
     return badRequest('Submitting a payment needs an orderId and a signedXdr');
+  }
+  // Validate the shape of the client-supplied id so it cannot inject path
+  // segments or traversal sequences into the backend URL.
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(orderId) || orderId.includes('..')) {
+    return badRequest('Invalid orderId');
   }
 
   try {
-    const order = await forwardToBackend<OrderRecord>(`/orders/${body.orderId}/submit`, {
+    const order = await forwardToBackend<OrderRecord>(`/orders/${encodeURIComponent(orderId)}/submit`, {
       method: 'POST',
-      body: JSON.stringify({ signedXdr: body.signedXdr, buyerId: sessionUserId }),
+      body: JSON.stringify({ signedXdr, buyerId: sessionUserId }),
     });
 
     return NextResponse.json(order);
