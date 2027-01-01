@@ -37,7 +37,7 @@ jobs:
 
       - name: Run Lighthouse CI
         id: lighthouse
-        uses: treosh/lighthouse-ci-action@v11
+        uses: treosh/lighthouse-ci-action@v13
         with:
           configPath: ".lighthouserc.json"
           uploadArtifacts: true
